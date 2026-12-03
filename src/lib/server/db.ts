@@ -10,9 +10,14 @@ type DatabaseGlobal = typeof globalThis & {
 const globalForDatabase = globalThis as DatabaseGlobal;
 
 function getPool() {
-  const connectionString = process.env.DATABASE_URL;
+  const connectionString =
+    process.env.DATABASE_URL?.trim() ||
+    process.env.POSTGRES_URL?.trim() ||
+    process.env.POSTGRES_PRISMA_URL?.trim();
   if (!connectionString) {
-    throw new Error("DATABASE_URL is missing. Connect a PostgreSQL database and set DATABASE_URL.");
+    throw new Error(
+      "Database connection is missing. Set DATABASE_URL, POSTGRES_URL, or POSTGRES_PRISMA_URL in the Production environment.",
+    );
   }
 
   if (!globalForDatabase.__carreviewPool) {
