@@ -12,7 +12,7 @@ type Props = { params: Promise<{ id: string }> };
 
 export default async function EditReviewPage({ params }: Props) {
   const { id } = await params;
-  const review = reviewFromDatabaseById(id);
+  const review = await reviewFromDatabaseById(id);
   if (!review) notFound();
 
   return (

@@ -15,14 +15,14 @@ const sections = [
   { title: "Отзывы", text: "Реальный опыт владельцев с оценками и расходами на обслуживание.", icon: "M5 5h14v10H9l-4 4z" },
 ];
 
-export default function Home() {
+export default async function Home() {
   const popular = allCars()
     .map((c) => ({ c, r: ratingFor(c.brand.slug, c.model.slug, c.gen.slug) }))
     .sort((a, b) => (b.r?.count ?? 0) - (a.r?.count ?? 0) || (b.r?.overall ?? 0) - (a.r?.overall ?? 0))
     .slice(0, 4)
     .map((x) => x.c);
 
-  const latest = latestReviewsFromDatabase(3);
+  const latest = await latestReviewsFromDatabase(3);
 
   return (
     <>

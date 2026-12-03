@@ -21,7 +21,7 @@ export default async function ReviewsPage({ params }: Props) {
   const car = getCar(brand, model, generation);
   if (!car) notFound();
   const base = genHref(brand, model, generation);
-  const list = reviewsFromDatabase(brand, model, generation);
+  const list = await reviewsFromDatabase(brand, model, generation);
   const rating = summaryForReviews(list);
 
   return (

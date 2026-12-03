@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import db from "@/lib/server/db";
+import { query } from "@/lib/server/db";
 import { requireUser } from "@/lib/server/session";
 
 export const runtime = "nodejs";
@@ -9,7 +9,11 @@ export async function PUT(request: Request, context: { params: Promise<{ id: str
   try { user = await requireUser(); }
   catch { return NextResponse.json({ error: "Требуется вход в аккаунт." }, { status: 401 }); }
   const { id } = await context.params;
-  const existing = db.prepare("SELECT user_id AS userId,status FROM reviews WHERE id=?").get(id) as { userId: string | null; status: string } | undefined;
+  const { rows: existingRows } = await query<{ userId: string | null; status: string } & Record<string, unknown>>(
+    'SELECT user_id AS "userId", status FROM reviews WHERE id=$1',
+    [id],
+  );
+  const existing = existingRows[0];
   if (!existing) return NextResponse.json({ error: "Отзыв не найден." }, { status: 404 });
   if (user.role !== "Администратор" && existing.userId !== user.id)
     return NextResponse.json({ error: "Можно редактировать только собственный отзыв." }, { status: 403 });
@@ -20,13 +24,34 @@ export async function PUT(request: Request, context: { params: Promise<{ id: str
   const cons = typeof body?.cons === "string" ? body.cons.trim() : "";
   const ratings = body?.ratings;
   const keys = ["reliability","comfort","dynamics","economy","service"];
-  if (!db.prepare("SELECT 1 FROM cars WHERE id=?").get(carId) || text.length < 20 || text.length > 10000 ||
+  const { rows: cars } = await query<{ id: string } & Record<string, unknown>>(
+    "SELECT id FROM cars WHERE id=$1 LIMIT 1",
+    [carId],
+  );
+  if (!cars.length || text.length < 20 || text.length > 10000 ||
       !ratings || keys.some((key) => !Number.isInteger(ratings[key]) || ratings[key] < 1 || ratings[key] > 5))
     return NextResponse.json({ error: "Проверьте автомобиль, оценки и текст отзыва." }, { status: 400 });
   const status = user.role === "Администратор" ? existing.status : existing.status === "published" ? "pending" : existing.status;
-  db.prepare(`UPDATE reviews SET car_id=?,ownership=?,mileage=?,year=?,trim=?,yearly_cost=?,ratings_json=?,pros=?,cons=?,text=?,status=? WHERE id=?`)
-    .run(carId,String(body.ownership ?? "").slice(0,80),Math.max(0,Number(body.mileage)||0),Math.min(2100,Math.max(1900,Number(body.year)||new Date().getFullYear())),
-      String(body.trim ?? "").slice(0,100),Math.max(0,Number(body.yearlyCost)||0),JSON.stringify(ratings),pros,cons,text,status,id);
+  await query(
+    `UPDATE reviews
+        SET car_id=$1, ownership=$2, mileage=$3, year=$4, trim=$5, yearly_cost=$6,
+            ratings_json=$7::jsonb, pros=$8, cons=$9, text=$10, status=$11
+      WHERE id=$12`,
+    [
+      carId,
+      String(body.ownership ?? "").slice(0, 80),
+      Math.max(0, Number(body.mileage) || 0),
+      Math.min(2100, Math.max(1900, Number(body.year) || new Date().getFullYear())),
+      String(body.trim ?? "").slice(0, 100),
+      Math.max(0, Number(body.yearlyCost) || 0),
+      JSON.stringify(ratings),
+      pros,
+      cons,
+      text,
+      status,
+      id,
+    ],
+  );
   return NextResponse.json({ id,status });
 }
 
@@ -41,8 +66,8 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   const status = body?.status;
   if (!["published","hidden","pending"].includes(status))
     return NextResponse.json({ error: "Неизвестный статус отзыва." }, { status: 400 });
-  const result = db.prepare("UPDATE reviews SET status=? WHERE id=?").run(status,id);
-  if (!result.changes) return NextResponse.json({ error: "Отзыв не найден." }, { status: 404 });
+  const result = await query("UPDATE reviews SET status=$1 WHERE id=$2", [status, id]);
+  if (!result.rowCount) return NextResponse.json({ error: "Отзыв не найден." }, { status: 404 });
   return NextResponse.json({ ok: true, id, status });
 }
 
@@ -52,7 +77,7 @@ export async function DELETE(_request: Request, context: { params: Promise<{ id:
   catch { return NextResponse.json({ error: "Требуется вход в аккаунт." }, { status: 401 }); }
   if (user.role !== "Администратор") return NextResponse.json({ error: "Удалять отзывы может только администратор." }, { status: 403 });
   const { id } = await context.params;
-  const result = db.prepare("DELETE FROM reviews WHERE id=?").run(id);
-  if (!result.changes) return NextResponse.json({ error: "Отзыв не найден." }, { status: 404 });
+  const result = await query("DELETE FROM reviews WHERE id=$1", [id]);
+  if (!result.rowCount) return NextResponse.json({ error: "Отзыв не найден." }, { status: 404 });
   return NextResponse.json({ ok: true });
 }
