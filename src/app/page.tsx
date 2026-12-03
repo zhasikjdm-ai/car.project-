@@ -2,7 +2,7 @@ import Link from "next/link";
 import { CarCard } from "@/components/cars/CarCard";
 import { ReviewCard } from "@/components/reviews/ReviewCard";
 import { ButtonLink, Container } from "@/components/ui/ui";
-import { allCars, brands, ratingFor } from "@/lib/data";
+import { catalogFromDatabase, carsWithRatingsFromDatabase } from "@/lib/server/cars";
 import { latestReviewsFromDatabase } from "@/lib/server/reviews";
 
 export const dynamic = "force-dynamic";
@@ -16,8 +16,9 @@ const sections = [
 ];
 
 export default async function Home() {
-  const popular = allCars()
-    .map((c) => ({ c, r: ratingFor(c.brand.slug, c.model.slug, c.gen.slug) }))
+  const [cars, brands] = await Promise.all([carsWithRatingsFromDatabase(), catalogFromDatabase()]);
+  const popular = cars
+    .map((c) => ({ c, r: c.rating }))
     .sort((a, b) => (b.r?.count ?? 0) - (a.r?.count ?? 0) || (b.r?.overall ?? 0) - (a.r?.overall ?? 0))
     .slice(0, 4)
     .map((x) => x.c);

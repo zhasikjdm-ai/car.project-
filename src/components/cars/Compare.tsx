@@ -6,11 +6,9 @@ import { CarImage } from "@/components/ui/CarImage";
 import { CarPhotoCredit } from "@/components/ui/CarPhotoCredit";
 import { EmptyState } from "@/components/ui/ui";
 import {
-  allCars,
   bestVariant,
   carTitle,
   genHref,
-  ratingFor,
   ratingLabels,
   yearsLabel,
   type CarEntry,
@@ -20,8 +18,7 @@ import {
 const SLOTS = 3;
 const keyOf = (c: CarEntry) => `${c.brand.slug}/${c.model.slug}/${c.gen.slug}`;
 
-export function Compare() {
-  const cars = allCars();
+export function Compare({ cars }: { cars: CarEntry[] }) {
   const [picked, setPicked] = useState<string[]>(["", "", ""].slice(0, SLOTS));
 
   const chosen = picked
@@ -36,26 +33,26 @@ export function Compare() {
     { label: "Кузов", get: (c) => c.gen.body },
     { label: "Годы выпуска", get: (c) => yearsLabel(c.gen) },
     { label: "Страна", get: (c) => c.brand.country },
-    { label: "Мощность (макс.)", get: (c) => `${bestVariant(c.gen).power} л.с.` },
-    { label: "Двигатель (макс.)", get: (c) => bestVariant(c.gen).engine },
-    { label: "Топливо", get: (c) => bestVariant(c.gen).fuel },
-    { label: "Коробка", get: (c) => bestVariant(c.gen).transmission },
-    { label: "Привод", get: (c) => bestVariant(c.gen).drive },
-    { label: "Расход, л/100 км", get: (c) => bestVariant(c.gen).consumption.toFixed(1) },
-    { label: "Разгон 0–100, с", get: (c) => bestVariant(c.gen).acceleration.toFixed(1) },
-    { label: "Макс. скорость, км/ч", get: (c) => String(bestVariant(c.gen).maxSpeed) },
+    { label: "Мощность (макс.)", get: (c) => { const v = bestVariant(c.gen); return v ? `${v.power} л.с.` : "—"; } },
+    { label: "Двигатель (макс.)", get: (c) => bestVariant(c.gen)?.engine ?? "—" },
+    { label: "Топливо", get: (c) => bestVariant(c.gen)?.fuel ?? "—" },
+    { label: "Коробка", get: (c) => bestVariant(c.gen)?.transmission ?? "—" },
+    { label: "Привод", get: (c) => bestVariant(c.gen)?.drive ?? "—" },
+    { label: "Расход, л/100 км", get: (c) => bestVariant(c.gen)?.consumption.toFixed(1) ?? "—" },
+    { label: "Разгон 0–100, с", get: (c) => bestVariant(c.gen)?.acceleration.toFixed(1) ?? "—" },
+    { label: "Макс. скорость, км/ч", get: (c) => { const v = bestVariant(c.gen); return v ? String(v.maxSpeed) : "—"; } },
     { label: "Комплектаций", get: (c) => String(c.gen.trims.length) },
     {
       label: "Общая оценка",
       get: (c) => {
-        const r = ratingFor(c.brand.slug, c.model.slug, c.gen.slug);
+        const r = c.rating;
         return r ? `${r.overall.toFixed(1)} (${r.count})` : "нет оценок";
       },
     },
     ...(Object.keys(ratingLabels) as (keyof Ratings)[]).map((k) => ({
       label: ratingLabels[k],
       get: (c: CarEntry) => {
-        const r = ratingFor(c.brand.slug, c.model.slug, c.gen.slug);
+        const r = c.rating;
         return r ? r.categories[k].toFixed(1) : "—";
       },
     })),
@@ -99,9 +96,9 @@ export function Compare() {
                   {chosen.map((c) => (
                     <th key={keyOf(c)} scope="col" className="px-4 py-4">
                       <div className="mb-2 aspect-[16/9] w-full max-w-[11rem] overflow-hidden rounded-lg">
-                        <CarImage body={c.gen.body} hue={c.brand.hue} imageKey={`${c.brand.slug}/${c.model.slug}/${c.gen.slug}`} />
+                        <CarImage body={c.gen.body} hue={c.brand.hue} imageKey={`${c.brand.slug}/${c.model.slug}/${c.gen.slug}`} imageUrl={c.imageUrl} />
                       </div>
-                      <div className="mb-1 -ml-2"><CarPhotoCredit imageKey={`${c.brand.slug}/${c.model.slug}/${c.gen.slug}`} /></div>
+                      <div className="mb-1 -ml-2"><CarPhotoCredit imageKey={`${c.brand.slug}/${c.model.slug}/${c.gen.slug}`} imageUrl={c.imageUrl} /></div>
                       <Link href={genHref(c.brand.slug, c.model.slug, c.gen.slug)} className="font-semibold hover:underline">
                         {carTitle(c)}
                       </Link>

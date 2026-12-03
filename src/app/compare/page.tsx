@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
 import { Compare } from "@/components/cars/Compare";
+import { carsWithRatingsFromDatabase } from "@/lib/server/cars";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
 import { Container, PageHeader } from "@/components/ui/ui";
 
 export const metadata: Metadata = {
@@ -7,7 +11,8 @@ export const metadata: Metadata = {
   description: "Сравните характеристики и оценки владельцев нескольких автомобилей в одной таблице.",
 };
 
-export default function ComparePage() {
+export default async function ComparePage() {
+  const cars = await carsWithRatingsFromDatabase();
   return (
     <>
       <PageHeader
@@ -16,7 +21,7 @@ export default function ComparePage() {
         crumbs={[{ label: "Главная", href: "/" }, { label: "Сравнение" }]}
       />
       <Container className="py-8">
-        <Compare />
+        <Compare cars={cars} />
       </Container>
     </>
   );

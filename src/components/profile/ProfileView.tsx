@@ -65,7 +65,7 @@ export function ProfileView() {
                     return (
                       <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line p-4">
                         <div>
-                          <p className="font-semibold">{car ? carTitle(car) : "Автомобиль"}</p>
+                          <p className="font-semibold">{r.carTitle ?? (car ? carTitle(car) : `${r.brand} ${r.model} ${r.generation}`)}</p>
                           <p className="text-sm text-muted">{formatDate(r.date)}</p>
                           <div className="mt-1 flex items-center gap-2">
                             <Stars value={reviewOverall(r)} />

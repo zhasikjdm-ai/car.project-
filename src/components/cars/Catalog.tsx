@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { CarCard } from "@/components/cars/CarCard";
 import { EmptyState } from "@/components/ui/ui";
-import { allCars, ratingFor, type Body, type Drive, type Fuel, type Transmission } from "@/lib/data";
+import { type Body, type CarEntry, type Drive, type Fuel, type Transmission } from "@/lib/data";
 
 const CURRENT_YEAR = new Date().getFullYear();
 const bodies: Body[] = ["Седан", "Хэтчбек", "Кроссовер", "Универсал"];
@@ -16,7 +16,7 @@ type Sort = "rating" | "name" | "year";
 
 const selectCls = "w-full rounded-lg border border-line bg-white px-3 py-2 text-sm";
 
-export function Catalog() {
+export function Catalog({ cars }: { cars: CarEntry[] }) {
   const params = useSearchParams();
   const [q, setQ] = useState(params.get("q") ?? "");
   const [year, setYear] = useState("");
@@ -25,8 +25,6 @@ export function Catalog() {
   const [transmission, setTransmission] = useState("");
   const [drive, setDrive] = useState("");
   const [sort, setSort] = useState<Sort>("rating");
-
-  const cars = useMemo(() => allCars(), []);
 
   const results = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -41,7 +39,7 @@ export function Catalog() {
       if (drive && !gen.variants.some((v) => v.drive === drive)) return false;
       return true;
     });
-    const score = (c: (typeof cars)[number]) => ratingFor(c.brand.slug, c.model.slug, c.gen.slug)?.overall ?? 0;
+    const score = (c: CarEntry) => c.rating?.overall ?? 0;
     return [...list].sort((a, b) => {
       if (sort === "name") return `${a.brand.name} ${a.model.name}`.localeCompare(`${b.brand.name} ${b.model.name}`, "ru");
       if (sort === "year") return b.gen.yearFrom - a.gen.yearFrom;

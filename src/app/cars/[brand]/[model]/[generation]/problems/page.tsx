@@ -2,23 +2,23 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ProblemCard } from "@/components/cars/ProblemCard";
 import { ButtonLink, Container, DemoNotice, PageHeader } from "@/components/ui/ui";
-import { allCars, carTitle, genHref, getCar } from "@/lib/data";
+import { carTitle, genHref } from "@/lib/data";
+import { carFromDatabase } from "@/lib/server/cars";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
 
 type Props = { params: Promise<{ brand: string; model: string; generation: string }> };
 
-export function generateStaticParams() {
-  return allCars().map((c) => ({ brand: c.brand.slug, model: c.model.slug, generation: c.gen.slug }));
-}
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { brand, model, generation } = await params;
-  const car = getCar(brand, model, generation);
+  const car = await carFromDatabase(brand, model, generation);
   return car ? { title: `Болячки и неисправности ${carTitle(car)}` } : {};
 }
 
 export default async function ProblemsPage({ params }: Props) {
   const { brand, model, generation } = await params;
-  const car = getCar(brand, model, generation);
+  const car = await carFromDatabase(brand, model, generation);
   if (!car) notFound();
   const base = genHref(brand, model, generation);
 

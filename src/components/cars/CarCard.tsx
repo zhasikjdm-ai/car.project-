@@ -6,16 +6,16 @@ import { bestVariant, genHref, ratingFor, yearsLabel, type CarEntry } from "@/li
 
 export function CarCard({ car }: { car: CarEntry }) {
   const { brand, model, gen } = car;
-  const rating = ratingFor(brand.slug, model.slug, gen.slug);
+  const rating = car.rating !== undefined ? car.rating : ratingFor(brand.slug, model.slug, gen.slug);
   const top = bestVariant(gen);
   return (
     <article className="group overflow-hidden rounded-xl border border-line bg-white transition hover:shadow-lg">
       <Link href={genHref(brand.slug, model.slug, gen.slug)} className="block">
         <div className="aspect-[16/9] overflow-hidden">
-          <CarImage body={gen.body} hue={brand.hue} imageKey={`${brand.slug}/${model.slug}/${gen.slug}`} className="transition duration-300 group-hover:scale-105" />
+          <CarImage body={gen.body} hue={brand.hue} imageKey={`${brand.slug}/${model.slug}/${gen.slug}`} imageUrl={car.imageUrl} className="transition duration-300 group-hover:scale-105" />
         </div>
       </Link>
-      <CarPhotoCredit imageKey={`${brand.slug}/${model.slug}/${gen.slug}`} />
+      <CarPhotoCredit imageKey={`${brand.slug}/${model.slug}/${gen.slug}`} imageUrl={car.imageUrl} />
       <Link href={genHref(brand.slug, model.slug, gen.slug)} className="block">
         <div className="p-4">
           <p className="text-xs font-medium uppercase tracking-wide text-muted">{brand.name}</p>
@@ -26,7 +26,7 @@ export function CarCard({ car }: { car: CarEntry }) {
             {yearsLabel(gen)} · {gen.body}
           </p>
           <p className="mt-2 text-sm text-ink-3">
-            до {top.power} л.с. · {top.transmission} · {top.drive.toLowerCase()} привод
+            {top ? `до ${top.power} л.с. · ${top.transmission} · ${top.drive.toLowerCase()} привод` : "Характеристики пока не заполнены"}
           </p>
           <div className="mt-3 border-t border-line pt-3">
             <RatingBadge value={rating ? rating.overall : null} count={rating?.count} />

@@ -17,17 +17,18 @@ import {
   Breadcrumbs,
   pluralReviews,
 } from "@/components/ui/ui";
-import { allCars, carTitle, genHref, getCar, ratingFor, reviewsFor, yearsLabel } from "@/lib/data";
+import { carTitle, genHref, yearsLabel } from "@/lib/data";
+import { carFromDatabase } from "@/lib/server/cars";
+import { reviewsFromDatabase, summaryForReviews } from "@/lib/server/reviews";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
 
 type Props = { params: Promise<{ brand: string; model: string; generation: string }> };
 
-export function generateStaticParams() {
-  return allCars().map((c) => ({ brand: c.brand.slug, model: c.model.slug, generation: c.gen.slug }));
-}
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { brand, model, generation } = await params;
-  const car = getCar(brand, model, generation);
+  const car = await carFromDatabase(brand, model, generation);
   return car
     ? {
         title: `${carTitle(car)} (${yearsLabel(car.gen)}): характеристики и отзывы`,
@@ -38,12 +39,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function GenerationPage({ params }: Props) {
   const { brand, model, generation } = await params;
-  const car = getCar(brand, model, generation);
+  const car = await carFromDatabase(brand, model, generation);
   if (!car) notFound();
   const { brand: b, model: m, gen: g } = car;
   const base = genHref(b.slug, m.slug, g.slug);
-  const rating = ratingFor(b.slug, m.slug, g.slug);
-  const list = reviewsFor(b.slug, m.slug, g.slug);
+  const list = await reviewsFromDatabase(b.slug, m.slug, g.slug);
+  const rating = summaryForReviews(list);
 
   const overview = (
     <div className="grid gap-8 lg:grid-cols-[1fr_20rem]">
@@ -229,9 +230,9 @@ export default async function GenerationPage({ params }: Props) {
             </div>
             <div className="overflow-hidden rounded-xl border border-white/10">
               <div className="aspect-[16/9]">
-                <CarImage body={g.body} hue={b.hue} imageKey={`${b.slug}/${m.slug}/${g.slug}`} />
+                <CarImage body={g.body} hue={b.hue} imageKey={`${b.slug}/${m.slug}/${g.slug}`} imageUrl={car.imageUrl} />
               </div>
-              <CarPhotoCredit imageKey={`${b.slug}/${m.slug}/${g.slug}`} />
+              <CarPhotoCredit imageKey={`${b.slug}/${m.slug}/${g.slug}`} imageUrl={car.imageUrl} />
             </div>
           </div>
         </Container>

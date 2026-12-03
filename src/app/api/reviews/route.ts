@@ -27,10 +27,12 @@ export async function GET(request: Request) {
 
   const where = filters.length ? `WHERE ${filters.join(" AND ")}` : "";
   const { rows } = await query<Record<string, unknown>>(
-    `SELECT id, car_id AS "carId", user_id AS "userId", author, date, ownership, mileage, year,
-            trim, yearly_cost AS "yearlyCost", ratings_json AS ratings, pros, cons, text, helpful, status
-       FROM reviews ${where}
-      ORDER BY date DESC`,
+    `SELECT reviews.id, reviews.car_id AS "carId", reviews.user_id AS "userId", reviews.author, reviews.date,
+            reviews.ownership, reviews.mileage, reviews.year, reviews.trim,
+            reviews.yearly_cost AS "yearlyCost", reviews.ratings_json AS ratings, reviews.pros, reviews.cons,
+            reviews.text, reviews.helpful, reviews.status, cars.title AS "carTitle"
+       FROM reviews JOIN cars ON cars.id=reviews.car_id ${where}
+      ORDER BY reviews.date DESC`,
     values,
   );
   return NextResponse.json({

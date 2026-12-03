@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Field, FormStatus, inputCls } from "@/components/forms/Field";
-import { demoAccounts, homeFor, loginRoles, useAuth } from "@/lib/auth";
+import { homeFor, loginRoles, useAuth } from "@/lib/auth";
 import type { Role } from "@/lib/data";
 
 type Errors = Partial<Record<"name" | "email" | "password" | "confirm", string>>;
@@ -30,8 +30,6 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState("");
-
-  const demo = demoAccounts.find((a) => a.role === role)!;
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -133,29 +131,6 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
           {isRegister ? "Зарегистрироваться" : `Войти как ${role === "Администратор" ? "админ" : role.toLowerCase()}`}
         </button>
       </form>
-
-      {!isRegister && (
-        <div className="mt-5 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-          <p className="font-semibold">Демо-доступ: {role}</p>
-          <p className="mt-1">
-            Почта: <code>{demo.email}</code>
-            <br />
-            Пароль: <code>{demo.password}</code>
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              setEmail(demo.email);
-              setPassword(demo.password);
-              setErrors({});
-              setFormError("");
-            }}
-            className="mt-2 rounded-md border border-amber-300 bg-white px-2.5 py-1 font-medium hover:bg-amber-100"
-          >
-            Подставить данные
-          </button>
-        </div>
-      )}
 
       <p className="mt-6 text-center text-sm text-muted">
         {isRegister ? (

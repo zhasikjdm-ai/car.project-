@@ -2,12 +2,14 @@
 
 import { useState, type FormEvent } from "react";
 import { Field, FormStatus, inputCls } from "@/components/forms/Field";
+import { useAuth } from "@/lib/auth";
 
 export function ProfileForm({ name, email }: { name: string; email: string }) {
+  const { refreshUser } = useAuth();
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
 
-  function onSubmit(e: FormEvent<HTMLFormElement>) {
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const n = String(new FormData(e.currentTarget).get("name") ?? "").trim();
     if (n.length < 2) {
@@ -16,7 +18,23 @@ export function ProfileForm({ name, email }: { name: string; email: string }) {
       return;
     }
     setError("");
-    setDone(true);
+    setDone(false);
+    try {
+      const response = await fetch("/api/auth/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: n }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        setError(result.error ?? "Не удалось сохранить профиль.");
+        return;
+      }
+      await refreshUser();
+      setDone(true);
+    } catch {
+      setError("Сервер недоступен. Попробуйте ещё раз.");
+    }
   }
 
   return (
@@ -30,7 +48,7 @@ export function ProfileForm({ name, email }: { name: string; email: string }) {
       <button type="submit" className="rounded-lg bg-ink px-5 py-2.5 text-sm font-semibold text-white hover:bg-ink-2">
         Сохранить
       </button>
-      {done && <FormStatus tone="success">Демо: изменения не сохраняются, так как сервер не подключён.</FormStatus>}
+      {done && <FormStatus tone="success">Изменения сохранены.</FormStatus>}
     </form>
   );
 }

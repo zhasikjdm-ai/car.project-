@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Badge, Stars } from "@/components/ui/ui";
+import { ReportReview } from "@/components/reviews/ReportReview";
 import {
   formatDate,
   formatMoney,
@@ -19,12 +20,12 @@ export function ReviewCard({ review, showCar = false }: { review: Review; showCa
     <article className="rounded-xl border border-line bg-white p-5">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          {showCar && car && (
+          {showCar && (car || review.carTitle) && (
             <Link
               href={genHref(review.brand, review.model, review.generation)}
               className="text-sm font-semibold text-accent-dark hover:underline"
             >
-              {carTitle(car)}
+              {review.carTitle ?? (car ? carTitle(car) : `${review.brand} ${review.model} ${review.generation}`)}
             </Link>
           )}
           <p className="font-semibold">{review.author}</p>
@@ -73,9 +74,10 @@ export function ReviewCard({ review, showCar = false }: { review: Review; showCa
 
       <footer className="mt-4 flex items-center justify-between text-sm text-muted">
         <span>Полезно: {review.helpful}</span>
-        <Link href="/reviews/new" className="hover:text-ink hover:underline">
-          Оставить свой отзыв
-        </Link>
+        <div className="flex items-center gap-4">
+          <ReportReview reviewId={review.id} />
+          <Link href="/reviews/new" className="hover:text-ink hover:underline">Оставить свой отзыв</Link>
+        </div>
       </footer>
     </article>
   );

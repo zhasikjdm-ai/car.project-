@@ -3,23 +3,22 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { CarCard } from "@/components/cars/CarCard";
 import { Container, PageHeader } from "@/components/ui/ui";
-import { brands, getBrand } from "@/lib/data";
+import { brandFromDatabase } from "@/lib/server/cars";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
 
 type Props = { params: Promise<{ brand: string }> };
 
-export function generateStaticParams() {
-  return brands.map((b) => ({ brand: b.slug }));
-}
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { brand } = await params;
-  const b = getBrand(brand);
+  const b = await brandFromDatabase(brand);
   return b ? { title: `${b.name}: модели и отзывы`, description: b.description } : {};
 }
 
 export default async function BrandPage({ params }: Props) {
   const { brand } = await params;
-  const b = getBrand(brand);
+  const b = await brandFromDatabase(brand);
   if (!b) notFound();
 
   return (

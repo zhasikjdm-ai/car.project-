@@ -4,11 +4,6 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { Role } from "@/lib/data";
 
 export interface SessionUser { id: string; name: string; email: string; role: Role; }
-export const demoAccounts = [
-  { id:"u3", name:"Данияр", email:"daniyar@example.com", password:"user12345", role:"Пользователь" as Role },
-  { id:"u4", name:"Мадина", email:"madina@example.com", password:"moder12345", role:"Модератор" as Role },
-  { id:"u5", name:"Админ", email:"admin@example.com", password:"admin12345", role:"Администратор" as Role },
-];
 export const loginRoles: Role[] = ["Пользователь", "Модератор", "Администратор"];
 export const canModerate = (role?: Role) => role === "Модератор" || role === "Администратор";
 export const isAdmin = (role?: Role) => role === "Администратор";
@@ -17,6 +12,7 @@ export const homeFor = (role: Role) => (canModerate(role) ? "/admin" : "/profile
 type Result = { ok: true; user: SessionUser } | { ok: false; error: string };
 interface AuthState {
   user: SessionUser | null; ready: boolean;
+  refreshUser: () => Promise<void>;
   login: (email: string, password: string, role: Role) => Promise<Result>;
   register: (name: string, email: string, password: string) => Promise<Result>;
   logout: () => Promise<void>;
@@ -35,10 +31,18 @@ async function authRequest(path: string, payload?: object): Promise<Result> {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [ready, setReady] = useState(false);
-  useEffect(() => {
-    fetch("/api/auth/me").then((r) => r.json()).then((d) => setUser(d.user))
-      .catch(() => setUser(null)).finally(() => setReady(true));
+  const refreshUser = useCallback(async () => {
+    try {
+      const response = await fetch("/api/auth/me");
+      const data = await response.json();
+      setUser(data.user ?? null);
+    } catch {
+      setUser(null);
+    }
   }, []);
+  useEffect(() => {
+    refreshUser().finally(() => setReady(true));
+  }, [refreshUser]);
   const login = useCallback<AuthState["login"]>(async (email, password, role) => {
     const result = await authRequest("/api/auth/login", { email, password, role });
     if (result.ok && result.user.role !== role) {
@@ -57,7 +61,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
     setUser(null);
   }, []);
-  const value = useMemo(() => ({ user, ready, login, register, logout }), [user, ready, login, register, logout]);
+  const value = useMemo(() => ({ user, ready, refreshUser, login, register, logout }), [user, ready, refreshUser, login, register, logout]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

@@ -96,6 +96,7 @@ export interface Review {
   text: string;
   helpful: number;
   status: ReviewStatus;
+  carTitle?: string;
 }
 
 export interface UserRow {
@@ -848,25 +849,15 @@ export const reviews: Review[] = [
   },
 ];
 
-export const users: UserRow[] = [
-  { id: "u1", name: "Ерлан", email: "erlan@example.com", role: "Пользователь", registered: "2025-11-02", reviews: 1 },
-  { id: "u2", name: "Алия", email: "aliya@example.com", role: "Пользователь", registered: "2025-12-14", reviews: 1 },
-  { id: "u3", name: "Данияр", email: "daniyar@example.com", role: "Пользователь", registered: "2025-10-01", reviews: 1 },
-  { id: "u4", name: "Мадина", email: "madina@example.com", role: "Модератор", registered: "2025-09-20", reviews: 1 },
-  { id: "u5", name: "Админ", email: "admin@example.com", role: "Администратор", registered: "2025-08-01", reviews: 0 },
-];
-
 export interface Report {
   id: string;
   reviewId: string;
   reason: string;
   from: string;
+  details?: string;
+  status?: "open" | "closed";
+  createdAt?: string;
 }
-
-export const reports: Report[] = [
-  { id: "p1", reviewId: "r11", reason: "Нецензурная лексика и оскорбления", from: "Алия" },
-  { id: "p2", reviewId: "r10", reason: "Подозрение на рекламу", from: "Ерлан" },
-];
 
 // ---------- Вспомогательные функции ----------
 
@@ -874,6 +865,10 @@ export interface CarEntry {
   brand: Brand;
   model: Model;
   gen: Generation;
+  title?: string;
+  imageUrl?: string;
+  rating?: RatingSummary | null;
+  specs?: Record<string, unknown>;
 }
 
 export function allCars(): CarEntry[] {
@@ -934,7 +929,7 @@ export function ratingFor(brand: string, model: string, generation: string): Rat
 }
 
 export function carTitle(c: CarEntry) {
-  return `${c.brand.name} ${c.model.name} ${c.gen.name}`;
+  return c.title ?? `${c.brand.name} ${c.model.name} ${c.gen.name}`;
 }
 
 export function yearsLabel(g: Generation) {
@@ -952,5 +947,5 @@ export function formatDate(iso: string) {
 
 export const formatMoney = (n: number) => `${n.toLocaleString("ru-RU")} ₸`;
 
-export const bestVariant = (g: Generation) =>
-  g.variants.reduce((best, x) => (x.power > best.power ? x : best), g.variants[0]);
+export const bestVariant = (g: Generation): Variant | undefined =>
+  g.variants.length ? g.variants.reduce((best, x) => (x.power > best.power ? x : best)) : undefined;

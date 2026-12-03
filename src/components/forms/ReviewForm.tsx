@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Field, FormStatus, inputCls } from "@/components/forms/Field";
-import { allCars, carTitle, ratingLabels, type Ratings, type Review } from "@/lib/data";
+import { carTitle, ratingLabels, type CarEntry, type Ratings, type Review } from "@/lib/data";
 
 type Errors = Partial<Record<"car" | "year" | "text" | "pros" | "cons" | "ratings", string>>;
 
@@ -59,12 +59,19 @@ export function ReviewForm({
   initial?: Review;
   defaultCar?: string;
 }) {
-  const cars = allCars();
+  const [cars, setCars] = useState<CarEntry[]>([]);
   const [ratings, setRatings] = useState<Ratings>(initial?.ratings ?? empty);
   const [errors, setErrors] = useState<Errors>({});
   const [done, setDone] = useState(false);
   const [serverError, setServerError] = useState("");
   const [text, setText] = useState(initial?.text ?? "");
+
+  useEffect(() => {
+    fetch("/api/cars")
+      .then((response) => response.json())
+      .then((data) => { if (Array.isArray(data.cars)) setCars(data.cars as CarEntry[]); })
+      .catch(() => setServerError("Не удалось загрузить каталог из базы."));
+  }, []);
 
   const initialCar = initial ? `${initial.brand}/${initial.model}/${initial.generation}` : (defaultCar ?? "");
 

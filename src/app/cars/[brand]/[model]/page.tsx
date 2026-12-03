@@ -2,17 +2,17 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CarCard } from "@/components/cars/CarCard";
 import { ButtonLink, Container, PageHeader } from "@/components/ui/ui";
-import { brands, getModel, yearsLabel } from "@/lib/data";
+import { modelFromDatabase } from "@/lib/server/cars";
+import { yearsLabel } from "@/lib/data";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
 
 type Props = { params: Promise<{ brand: string; model: string }> };
 
-export function generateStaticParams() {
-  return brands.flatMap((b) => b.models.map((m) => ({ brand: b.slug, model: m.slug })));
-}
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { brand, model } = await params;
-  const bm = getModel(brand, model);
+  const bm = await modelFromDatabase(brand, model);
   return bm
     ? { title: `${bm.brand.name} ${bm.model.name}: поколения и отзывы`, description: bm.model.description }
     : {};
@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ModelPage({ params }: Props) {
   const { brand, model } = await params;
-  const bm = getModel(brand, model);
+  const bm = await modelFromDatabase(brand, model);
   if (!bm) notFound();
   const { brand: b, model: m } = bm;
 

@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ReviewCard } from "@/components/reviews/ReviewCard";
 import { ButtonLink, Container, EmptyState, PageHeader, RatingBars, Stars, pluralReviews } from "@/components/ui/ui";
-import { carTitle, genHref, getCar } from "@/lib/data";
+import { carTitle, genHref } from "@/lib/data";
+import { carFromDatabase } from "@/lib/server/cars";
 import { reviewsFromDatabase, summaryForReviews } from "@/lib/server/reviews";
 
 export const dynamic = "force-dynamic";
@@ -12,13 +13,13 @@ type Props = { params: Promise<{ brand: string; model: string; generation: strin
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { brand, model, generation } = await params;
-  const car = getCar(brand, model, generation);
+  const car = await carFromDatabase(brand, model, generation);
   return car ? { title: `Отзывы владельцев ${carTitle(car)}` } : {};
 }
 
 export default async function ReviewsPage({ params }: Props) {
   const { brand, model, generation } = await params;
-  const car = getCar(brand, model, generation);
+  const car = await carFromDatabase(brand, model, generation);
   if (!car) notFound();
   const base = genHref(brand, model, generation);
   const list = await reviewsFromDatabase(brand, model, generation);
