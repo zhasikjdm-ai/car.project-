@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CarCard } from "@/components/cars/CarCard";
-import { ButtonLink, Container, PageHeader } from "@/components/ui/ui";
-import { modelFromDatabase } from "@/lib/server/cars";
+import { ButtonLink, Container, DataError, PageHeader } from "@/components/ui/ui";
+import { carsWithRatingsFromDatabase, modelFromDatabase } from "@/lib/server/cars";
 import { yearsLabel } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +12,8 @@ type Props = { params: Promise<{ brand: string; model: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { brand, model } = await params;
-  const bm = await modelFromDatabase(brand, model);
+  let bm;
+  try { bm = await modelFromDatabase(brand, model); } catch { return {}; }
   return bm
     ? { title: `${bm.brand.name} ${bm.model.name}: поколения и отзывы`, description: bm.model.description }
     : {};
@@ -20,9 +21,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ModelPage({ params }: Props) {
   const { brand, model } = await params;
-  const bm = await modelFromDatabase(brand, model);
+  let bm;
+  let cars;
+  try { [bm, cars] = await Promise.all([modelFromDatabase(brand, model), carsWithRatingsFromDatabase()]); }
+  catch { return <Container className="py-8"><DataError resource="поколения модели" /></Container>; }
   if (!bm) notFound();
   const { brand: b, model: m } = bm;
+  const entries = new Map(cars.map((car) => [`${car.brand.slug}/${car.model.slug}/${car.gen.slug}`, car] as const));
 
   return (
     <>
@@ -47,7 +52,7 @@ export default async function ModelPage({ params }: Props) {
         <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {m.generations.map((g) => (
             <li key={g.slug}>
-              <CarCard car={{ brand: b, model: m, gen: g }} />
+              <CarCard car={entries.get(`${b.slug}/${m.slug}/${g.slug}`) ?? { brand: b, model: m, gen: g }} />
             </li>
           ))}
         </ul>

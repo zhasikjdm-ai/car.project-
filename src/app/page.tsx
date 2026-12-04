@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { CarCard } from "@/components/cars/CarCard";
 import { ReviewCard } from "@/components/reviews/ReviewCard";
-import { ButtonLink, Container } from "@/components/ui/ui";
+import { ButtonLink, Container, DataError } from "@/components/ui/ui";
 import { catalogFromDatabase, carsWithRatingsFromDatabase } from "@/lib/server/cars";
 import { latestReviewsFromDatabase } from "@/lib/server/reviews";
+import { reliabilityScore } from "@/lib/reliability";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -16,14 +17,20 @@ const sections = [
 ];
 
 export default async function Home() {
-  const [cars, brands] = await Promise.all([carsWithRatingsFromDatabase(), catalogFromDatabase()]);
+  let cars;
+  let brands;
+  let latest;
+  try {
+    [cars, brands] = await Promise.all([carsWithRatingsFromDatabase(), catalogFromDatabase()]);
+    latest = await latestReviewsFromDatabase(3);
+  } catch {
+    return <Container className="py-12"><h1 className="text-3xl font-bold">CarReview</h1><p className="mt-3 text-muted">Отзывы и сведения об автомобилях.</p><div className="mt-6"><DataError resource="каталог и отзывы" /></div></Container>;
+  }
   const popular = cars
     .map((c) => ({ c, r: c.rating }))
-    .sort((a, b) => (b.r?.count ?? 0) - (a.r?.count ?? 0) || (b.r?.overall ?? 0) - (a.r?.overall ?? 0))
+    .sort((a, b) => (b.r?.count ?? 0) - (a.r?.count ?? 0) || (reliabilityScore(b.r) ?? -1) - (reliabilityScore(a.r) ?? -1))
     .slice(0, 4)
     .map((x) => x.c);
-
-  const latest = await latestReviewsFromDatabase(3);
 
   return (
     <>

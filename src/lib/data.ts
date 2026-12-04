@@ -40,6 +40,7 @@ export interface Problem {
   mileage: string;
   cost: string;
   severity: Severity;
+  source?: string;
 }
 
 export interface Generation {
@@ -896,18 +897,6 @@ export function getCar(brand: string, model: string, generation: string): CarEnt
   return bm && gen ? { brand: bm.brand, model: bm.model, gen } : undefined;
 }
 
-export function reviewsFor(brand: string, model: string, generation: string, includeAll = false) {
-  return reviews
-    .filter(
-      (x) =>
-        x.brand === brand &&
-        x.model === model &&
-        x.generation === generation &&
-        (includeAll || x.status === "published"),
-    )
-    .sort((a, b) => b.date.localeCompare(a.date));
-}
-
 export const avg = (nums: number[]) => (nums.length ? nums.reduce((s, n) => s + n, 0) / nums.length : 0);
 
 export const reviewOverall = (rv: Review) => avg(Object.values(rv.ratings));
@@ -916,17 +905,6 @@ export interface RatingSummary {
   count: number;
   overall: number;
   categories: Ratings;
-}
-
-/** Средние оценки считаются только по опубликованным отзывам. */
-export function ratingFor(brand: string, model: string, generation: string): RatingSummary | null {
-  const list = reviewsFor(brand, model, generation);
-  if (!list.length) return null;
-  const categories = {} as Ratings;
-  (Object.keys(ratingLabels) as (keyof Ratings)[]).forEach((key) => {
-    categories[key] = avg(list.map((x) => x.ratings[key]));
-  });
-  return { count: list.length, overall: avg(Object.values(categories)), categories };
 }
 
 export function carTitle(c: CarEntry) {

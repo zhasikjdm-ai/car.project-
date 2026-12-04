@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { CarCard } from "@/components/cars/CarCard";
 import { EmptyState } from "@/components/ui/ui";
 import { type Body, type CarEntry, type Drive, type Fuel, type Transmission } from "@/lib/data";
+import { reliabilityScore } from "@/lib/reliability";
 
 const CURRENT_YEAR = new Date().getFullYear();
 const bodies: Body[] = ["Седан", "Хэтчбек", "Кроссовер", "Универсал"];
@@ -39,7 +40,7 @@ export function Catalog({ cars }: { cars: CarEntry[] }) {
       if (drive && !gen.variants.some((v) => v.drive === drive)) return false;
       return true;
     });
-    const score = (c: CarEntry) => c.rating?.overall ?? 0;
+    const score = (c: CarEntry) => reliabilityScore(c.rating) ?? -1;
     return [...list].sort((a, b) => {
       if (sort === "name") return `${a.brand.name} ${a.model.name}`.localeCompare(`${b.brand.name} ${b.model.name}`, "ru");
       if (sort === "year") return b.gen.yearFrom - a.gen.yearFrom;

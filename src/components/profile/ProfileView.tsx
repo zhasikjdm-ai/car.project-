@@ -16,15 +16,27 @@ const statusLabel = {
 
 export function ProfileView() {
   const [mine, setMine] = useState<Review[]>([]);
+  const [loadingReviews, setLoadingReviews] = useState(true);
+  const [reviewsError, setReviewsError] = useState("");
+  const [reloadReviews, setReloadReviews] = useState(0);
   useEffect(() => {
-    fetch("/api/reviews?mine=1").then((r) => r.json()).then((data) => {
-      if (!Array.isArray(data.reviews)) return;
-      setMine((data.reviews as (Review & { carId: string })[]).map(({ carId, ...review }) => {
-        const [brand, model, generation] = carId.split("/");
-        return { ...review, brand, model, generation };
-      }));
-    }).catch(() => setMine([]));
-  }, []);
+    let active = true;
+    setLoadingReviews(true);
+    setReviewsError("");
+    fetch("/api/reviews?mine=1").then(async (response) => {
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error ?? "Не удалось загрузить отзывы.");
+      if (active && Array.isArray(data.reviews)) {
+        setMine((data.reviews as (Review & { carId: string })[]).map(({ carId, ...review }) => {
+          const [brand, model, generation] = carId.split("/");
+          return { ...review, brand, model, generation };
+        }));
+      }
+    }).catch((reason: unknown) => {
+      if (active) setReviewsError(reason instanceof Error ? reason.message : "Не удалось загрузить отзывы.");
+    }).finally(() => { if (active) setLoadingReviews(false); });
+    return () => { active = false; };
+  }, [reloadReviews]);
   return (
     <RequireRole>
       {(user) => {
@@ -55,7 +67,10 @@ export function ProfileView() {
                 <h2 id="my-reviews" className="text-xl font-bold">Мои отзывы ({mine.length})</h2>
                 <ButtonLink href="/reviews/new">Новый отзыв</ButtonLink>
               </div>
-              {mine.length === 0 ? (
+              {reviewsError && <p role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-red-50 p-3 text-sm text-red-800"><span>{reviewsError}</span><button type="button" onClick={() => setReloadReviews((n) => n + 1)} className="font-semibold underline">Повторить</button></p>}
+              {loadingReviews ? (
+                <p className="rounded-xl border border-line p-6 text-sm text-muted" role="status">Загружаем ваши отзывы…</p>
+              ) : reviewsError ? null : mine.length === 0 ? (
                 <EmptyState title="Вы ещё не писали отзывов" />
               ) : (
                 <ul className="space-y-3">

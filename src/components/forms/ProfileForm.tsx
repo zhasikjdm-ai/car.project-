@@ -8,6 +8,7 @@ export function ProfileForm({ name, email }: { name: string; email: string }) {
   const { refreshUser } = useAuth();
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -19,6 +20,7 @@ export function ProfileForm({ name, email }: { name: string; email: string }) {
     }
     setError("");
     setDone(false);
+    setSaving(true);
     try {
       const response = await fetch("/api/auth/profile", {
         method: "PATCH",
@@ -34,6 +36,8 @@ export function ProfileForm({ name, email }: { name: string; email: string }) {
       setDone(true);
     } catch {
       setError("Сервер недоступен. Попробуйте ещё раз.");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -45,8 +49,8 @@ export function ProfileForm({ name, email }: { name: string; email: string }) {
       <Field id="p-email" label="Электронная почта" hint="Изменение почты появится вместе с авторизацией.">
         <input id="p-email" defaultValue={email} readOnly className={`${inputCls} bg-mist`} aria-describedby="p-email-hint" />
       </Field>
-      <button type="submit" className="rounded-lg bg-ink px-5 py-2.5 text-sm font-semibold text-white hover:bg-ink-2">
-        Сохранить
+      <button type="submit" disabled={saving} className="rounded-lg bg-ink px-5 py-2.5 text-sm font-semibold text-white hover:bg-ink-2 disabled:opacity-60">
+        {saving ? "Сохранение…" : "Сохранить"}
       </button>
       {done && <FormStatus tone="success">Изменения сохранены.</FormStatus>}
     </form>

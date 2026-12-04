@@ -64,13 +64,20 @@ export function ReviewForm({
   const [errors, setErrors] = useState<Errors>({});
   const [done, setDone] = useState(false);
   const [serverError, setServerError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [savedStatus, setSavedStatus] = useState<string>("");
+  const [carsLoading, setCarsLoading] = useState(true);
   const [text, setText] = useState(initial?.text ?? "");
 
   useEffect(() => {
     fetch("/api/cars")
-      .then((response) => response.json())
-      .then((data) => { if (Array.isArray(data.cars)) setCars(data.cars as CarEntry[]); })
-      .catch(() => setServerError("Не удалось загрузить каталог из базы."));
+      .then(async (response) => {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error ?? "Не удалось загрузить каталог.");
+        setCars(Array.isArray(data.cars) ? data.cars as CarEntry[] : []);
+      })
+      .catch((error: unknown) => setServerError(error instanceof Error ? error.message : "Не удалось загрузить каталог из базы."))
+      .finally(() => setCarsLoading(false));
   }, []);
 
   const initialCar = initial ? `${initial.brand}/${initial.model}/${initial.generation}` : (defaultCar ?? "");
@@ -90,6 +97,7 @@ export function ReviewForm({
     setDone(false);
     setServerError("");
     if (Object.keys(next).length > 0) return;
+    setSubmitting(true);
     const [brand, model, generation] = String(data.get("car")).split("/");
     try {
       const response = await fetch(mode === "edit" && initial ? `/api/reviews/${initial.id}` : "/api/reviews", {
@@ -104,9 +112,12 @@ export function ReviewForm({
       });
       const result = await response.json();
       if (!response.ok) { setServerError(result.error ?? "Не удалось сохранить отзыв."); return; }
+      setSavedStatus(typeof result.status === "string" ? result.status : "pending");
       setDone(true);
     } catch {
       setServerError("Сервер недоступен. Попробуйте ещё раз.");
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -118,7 +129,7 @@ export function ReviewForm({
       <section className="space-y-4 rounded-xl border border-line bg-white p-5" aria-labelledby="f-car">
         <h2 id="f-car" className="font-semibold">Автомобиль</h2>
         <Field id="car" label="Модель и поколение" error={errors.car}>
-          <select id="car" name="car" defaultValue={initialCar} className={inputCls} aria-invalid={!!errors.car} aria-describedby={describe("car")}>
+          <select id="car" name="car" defaultValue={initialCar} disabled={carsLoading || cars.length === 0} className={inputCls} aria-invalid={!!errors.car} aria-describedby={describe("car")}>
             <option value="">Выберите автомобиль</option>
             {cars.map((c) => (
               <option key={`${c.brand.slug}/${c.model.slug}/${c.gen.slug}`} value={`${c.brand.slug}/${c.model.slug}/${c.gen.slug}`}>
@@ -126,6 +137,8 @@ export function ReviewForm({
               </option>
             ))}
           </select>
+          {carsLoading && <p className="mt-1 text-xs text-muted" role="status">Загрузка каталога…</p>}
+          {!carsLoading && cars.length === 0 && !serverError && <p className="mt-1 text-xs text-muted">В каталоге пока нет автомобилей.</p>}
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field id="year" label="Год выпуска" error={errors.year}>
@@ -187,15 +200,17 @@ export function ReviewForm({
         </p>
       </section>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" className="rounded-lg bg-accent px-6 py-3 font-semibold text-ink hover:brightness-95">
-          {mode === "edit" ? "Сохранить изменения" : "Отправить на модерацию"}
+      <div className="flex flex-wrap items-center gap-3" aria-busy={submitting}>
+        <button type="submit" disabled={submitting || carsLoading || cars.length === 0} className="rounded-lg bg-accent px-6 py-3 font-semibold text-ink hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60">
+          {submitting ? "Отправка…" : mode === "edit" ? "Сохранить изменения" : "Отправить на модерацию"}
         </button>
         {Object.keys(errors).length > 0 && <FormStatus tone="error">Проверьте выделенные поля.</FormStatus>}
         {serverError && <FormStatus tone="error">{serverError}</FormStatus>}
         {done && (
           <FormStatus tone="success">
-            Отзыв сохранён в базе и отправлен модератору на проверку.
+            {mode === "edit" && initial?.status === "published" && savedStatus === "pending"
+              ? "Изменения сохранены. Отзыв отправлен на повторную модерацию."
+              : mode === "edit" ? "Изменения отзыва сохранены." : "Отзыв сохранён и отправлен модератору на проверку."}
           </FormStatus>
         )}
       </div>

@@ -2,11 +2,13 @@ import Link from "next/link";
 import { CarImage } from "@/components/ui/CarImage";
 import { CarPhotoCredit } from "@/components/ui/CarPhotoCredit";
 import { RatingBadge } from "@/components/ui/ui";
-import { bestVariant, genHref, ratingFor, yearsLabel, type CarEntry } from "@/lib/data";
+import { bestVariant, genHref, yearsLabel, type CarEntry } from "@/lib/data";
+import { reliabilityScore } from "@/lib/reliability";
 
 export function CarCard({ car }: { car: CarEntry }) {
   const { brand, model, gen } = car;
-  const rating = car.rating !== undefined ? car.rating : ratingFor(brand.slug, model.slug, gen.slug);
+  const rating = car.rating ?? null;
+  const score = reliabilityScore(rating);
   const top = bestVariant(gen);
   return (
     <article className="group overflow-hidden rounded-xl border border-line bg-white transition hover:shadow-lg">
@@ -29,7 +31,10 @@ export function CarCard({ car }: { car: CarEntry }) {
             {top ? `до ${top.power} л.с. · ${top.transmission} · ${top.drive.toLowerCase()} привод` : "Характеристики пока не заполнены"}
           </p>
           <div className="mt-3 border-t border-line pt-3">
-            <RatingBadge value={rating ? rating.overall : null} count={rating?.count} />
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-medium text-muted">Надёжность</span>
+              <RatingBadge value={score} count={rating?.count ?? 0} />
+            </div>
           </div>
         </div>
       </Link>

@@ -25,10 +25,10 @@ export function ProblemCard({ problem }: { problem: Problem }) {
         </div>
         <div>
           <dt className="font-semibold text-ink-3">Ориентировочная стоимость</dt>
-          <dd className="text-muted">{problem.cost}</dd>
+          <dd className="text-muted">{problem.cost} <span className="text-xs">(ориентир)</span></dd>
         </div>
       </dl>
-      <p className="mt-3 text-xs text-muted">Источник: демонстрационные данные, не подтверждено.</p>
+      <p className="mt-3 text-xs text-muted">Источник: {problem.source ?? "не указан"}. Стоимость зависит от региона, сервиса и запчастей.</p>
     </article>
   );
 }

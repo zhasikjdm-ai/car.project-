@@ -10,6 +10,7 @@ import {
   Badge,
   ButtonLink,
   Container,
+  DataError,
   EmptyState,
   RatingBadge,
   RatingBars,
@@ -18,6 +19,7 @@ import {
   pluralReviews,
 } from "@/components/ui/ui";
 import { carTitle, genHref, yearsLabel } from "@/lib/data";
+import { MIN_RELIABILITY_REVIEWS, reliabilityScore } from "@/lib/reliability";
 import { carFromDatabase } from "@/lib/server/cars";
 import { reviewsFromDatabase, summaryForReviews } from "@/lib/server/reviews";
 
@@ -28,7 +30,8 @@ type Props = { params: Promise<{ brand: string; model: string; generation: strin
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { brand, model, generation } = await params;
-  const car = await carFromDatabase(brand, model, generation);
+  let car;
+  try { car = await carFromDatabase(brand, model, generation); } catch { return {}; }
   return car
     ? {
         title: `${carTitle(car)} (${yearsLabel(car.gen)}): характеристики и отзывы`,
@@ -39,12 +42,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function GenerationPage({ params }: Props) {
   const { brand, model, generation } = await params;
-  const car = await carFromDatabase(brand, model, generation);
+  let car;
+  try { car = await carFromDatabase(brand, model, generation); }
+  catch { return <Container className="py-8"><DataError resource="страницу поколения" /></Container>; }
   if (!car) notFound();
   const { brand: b, model: m, gen: g } = car;
   const base = genHref(b.slug, m.slug, g.slug);
-  const list = await reviewsFromDatabase(b.slug, m.slug, g.slug);
+  let list;
+  try { list = await reviewsFromDatabase(b.slug, m.slug, g.slug); }
+  catch { return <Container className="py-8"><DataError resource="отзывы автомобиля" /></Container>; }
   const rating = summaryForReviews(list);
+  const reliability = reliabilityScore(rating);
 
   const overview = (
     <div className="grid gap-8 lg:grid-cols-[1fr_20rem]">
@@ -64,11 +72,19 @@ export default async function GenerationPage({ params }: Props) {
             </div>
           ))}
         </dl>
-        <p className="mt-5 text-xs text-muted">Источник данных: демонстрационные значения, не подтверждены.</p>
+        <p className="mt-5 text-xs text-muted">
+          Источник данных: {Array.isArray(car.specs?.sources) && car.specs.sources.length
+            ? (car.specs.sources as string[]).join(" · ")
+            : "источник для характеристик и комплектаций не указан."}
+        </p>
       </div>
       <div className="rounded-xl border border-line p-5">
         <h2 className="mb-4 font-semibold">Оценки владельцев</h2>
-        {rating ? <RatingBars ratings={rating.categories} /> : <p className="text-sm text-muted">Пока нет опубликованных отзывов.</p>}
+        {reliability !== null
+          ? <RatingBars ratings={rating!.categories} />
+          : <p className="text-sm text-muted">{rating?.count
+              ? `Есть ${rating.count} ${pluralReviews(rating.count)}. Для рейтинга нужно не менее ${MIN_RELIABILITY_REVIEWS} опубликованных отзывов.`
+              : "Пока нет опубликованных отзывов."}</p>}
       </div>
     </div>
   );
@@ -147,7 +163,7 @@ export default async function GenerationPage({ params }: Props) {
         </Link>
       </div>
       <p className="mb-4 rounded-lg bg-mist p-3 text-sm text-muted">
-        Информация носит справочный характер и не означает, что проблема возникнет у каждого автомобиля.
+        Справочная информация: неисправность может не возникнуть у конкретного автомобиля. Стоимость ремонта ориентировочная.
       </p>
       <div className="space-y-4">
         {g.problems.map((p) => (
@@ -207,17 +223,18 @@ export default async function GenerationPage({ params }: Props) {
                 <li><Badge tone="dark">{b.country}</Badge></li>
               </ul>
               <div className="mt-5 flex flex-wrap items-center gap-3">
-                {rating ? (
+                {reliability !== null ? (
                   <>
-                    <Stars value={rating.overall} />
-                    <span className="text-lg font-bold">{rating.overall.toFixed(1)}</span>
+                    <span className="text-sm text-white/75">Надёжность</span>
+                    <Stars value={reliability} />
+                    <span className="text-lg font-bold">{reliability.toFixed(1)}</span>
                     <span className="text-sm text-white/70">
-                      {rating.count} {pluralReviews(rating.count)}
+                      {rating!.count} {pluralReviews(rating!.count)}
                     </span>
                   </>
                 ) : (
                   <span className="text-white/70">
-                    <RatingBadge value={null} />
+                    <span className="mr-2 text-sm">Надёжность</span><RatingBadge value={null} count={rating?.count ?? 0} />
                   </span>
                 )}
               </div>

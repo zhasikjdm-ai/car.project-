@@ -4,7 +4,7 @@ import { carsWithRatingsFromDatabase } from "@/lib/server/cars";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-import { Container, PageHeader } from "@/components/ui/ui";
+import { Container, DataError, PageHeader } from "@/components/ui/ui";
 
 export const metadata: Metadata = {
   title: "Сравнение автомобилей",
@@ -12,7 +12,12 @@ export const metadata: Metadata = {
 };
 
 export default async function ComparePage() {
-  const cars = await carsWithRatingsFromDatabase();
+  let cars;
+  try {
+    cars = await carsWithRatingsFromDatabase();
+  } catch {
+    return <><PageHeader title="Сравнение автомобилей" crumbs={[{ label: "Главная", href: "/" }, { label: "Сравнение" }]} /><Container className="py-8"><DataError resource="список автомобилей" /></Container></>;
+  }
   return (
     <>
       <PageHeader

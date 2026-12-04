@@ -21,6 +21,11 @@ export function AdminPanel({ role }: { role: Role }) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [savedId, setSavedId] = useState<string | null>(null);
   const [serverError, setServerError] = useState("");
+  const [reviewLoadError, setReviewLoadError] = useState("");
+  const [reportLoadError, setReportLoadError] = useState("");
+  const [actionNotice, setActionNotice] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const canEdit = role === "Администратор"; // правка содержимого отзывов — только у администратора
 
   useEffect(() => {
@@ -35,18 +40,23 @@ export function AdminPanel({ role }: { role: Role }) {
             return { ...review, brand, model, generation };
           }));
       } else if (!reviewResponse.ok) {
-        setServerError(reviewData.error ?? "Не удалось загрузить отзывы из базы.");
+        setReviewLoadError(reviewData.error ?? "Не удалось загрузить отзывы из базы.");
       }
       if (Array.isArray(reportData.reports)) setReports(reportData.reports as Report[]);
-      else if (!reportResponse.ok) setServerError(reportData.error ?? "Не удалось загрузить жалобы из базы.");
+      else if (!reportResponse.ok) setReportLoadError(reportData.error ?? "Не удалось загрузить жалобы из базы.");
     };
-    load().catch(() => setServerError("Не удалось загрузить данные модерации из базы."));
+    load().catch(() => {
+      setReviewLoadError("Не удалось загрузить отзывы из базы.");
+      setReportLoadError("Не удалось загрузить жалобы из базы.");
+    }).finally(() => setLoading(false));
   }, []);
 
   const saveReview = async (id: string, patch: ReviewPatch) => {
     const current = reviews.find((review) => review.id === id);
     if (!current) return;
     setServerError("");
+    setActionNotice("");
+    setBusyId(id);
     try {
       const response = await fetch(`/api/reviews/${id}`, {
         method: "PUT", headers: { "Content-Type": "application/json" },
@@ -70,33 +80,49 @@ export function AdminPanel({ role }: { role: Role }) {
       setSavedId(id);
     } catch (error) {
       setServerError(error instanceof Error ? error.message : "Сервер недоступен.");
+    } finally {
+      setBusyId(null);
     }
   };
 
   const setStatus = async (id: string, status: ReviewStatus) => {
+    setServerError("");
+    setActionNotice("");
+    setBusyId(id);
     try {
       const response = await fetch(`/api/reviews/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status }) });
       const result = await response.json();
       if (!response.ok) { setServerError(result.error ?? "Не удалось обновить отзыв."); return false; }
       setReviews((list) => list.map((r) => (r.id === id ? { ...r, status } : r)));
+      setActionNotice(`Статус отзыва изменён: ${label[status].toLowerCase()}.`);
       return true;
     } catch {
       setServerError("Сервер недоступен. Не удалось обновить отзыв.");
       return false;
+    } finally {
+      setBusyId(null);
     }
   };
   const remove = async (id: string) => {
+    setServerError("");
+    setActionNotice("");
+    setBusyId(id);
     try {
       const response = await fetch(`/api/reviews/${id}`, { method: "DELETE" });
       const result = await response.json();
       if (!response.ok) { setServerError(result.error ?? "Не удалось удалить отзыв."); return; }
       setReviews((list) => list.filter((r) => r.id !== id));
       setReports((list) => list.filter((p) => p.reviewId !== id));
+      setActionNotice("Отзыв удалён.");
     } catch { setServerError("Сервер недоступен. Не удалось удалить отзыв."); }
+    finally { setBusyId(null); }
   };
 
   const closeReport = async (report: Report, hideReview: boolean) => {
+    setServerError("");
+    setActionNotice("");
     if (hideReview && !(await setStatus(report.reviewId, "hidden"))) return;
+    setBusyId(report.id);
     try {
       const response = await fetch(`/api/reports/${report.id}`, {
         method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status: "closed" }),
@@ -104,7 +130,9 @@ export function AdminPanel({ role }: { role: Role }) {
       const result = await response.json();
       if (!response.ok) { setServerError(result.error ?? "Не удалось закрыть жалобу."); return; }
       setReports((list) => list.map((item) => item.id === report.id ? { ...item, status: "closed" } : item));
+      setActionNotice(hideReview ? "Отзыв скрыт, жалоба закрыта." : "Жалоба отклонена и закрыта.");
     } catch { setServerError("Сервер недоступен. Не удалось закрыть жалобу."); }
+    finally { setBusyId(null); }
   };
 
   const pending = reviews.filter((r) => r.status === "pending");
@@ -112,8 +140,10 @@ export function AdminPanel({ role }: { role: Role }) {
   const moderation = (
     <div className="space-y-8">
       {serverError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{serverError}</p>}
+      {actionNotice && <p role="status" className="rounded-lg bg-green-50 p-3 text-sm text-green-900">{actionNotice}</p>}
       <section aria-labelledby="mod-queue">
         <h2 id="mod-queue" className="mb-3 text-lg font-bold">Отзывы ({reviews.length}), ожидают проверки: {pending.length}</h2>
+        {reviewLoadError && <p role="alert" className="mb-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">{reviewLoadError}</p>}
         <div className="overflow-x-auto rounded-xl border border-line">
           <table className="w-full min-w-[44rem] border-collapse text-left text-sm">
             <caption className="sr-only">Список отзывов для модерации</caption>
@@ -127,7 +157,8 @@ export function AdminPanel({ role }: { role: Role }) {
               </tr>
             </thead>
             <tbody>
-              {reviews.map((r) => {
+              {loading && <tr><td colSpan={5} className="px-3 py-8 text-center text-muted" role="status">Загружаем отзывы…</td></tr>}
+              {!loading && reviews.map((r) => {
                 return (
                   <Fragment key={r.id}>
                   <tr className="border-t border-line">
@@ -144,8 +175,9 @@ export function AdminPanel({ role }: { role: Role }) {
                     <td className={td}>
                       <div className="flex flex-wrap gap-1.5">
                         {canEdit && (
-                          <button
+                            <button
                             type="button"
+                              disabled={busyId !== null}
                             className={btn}
                             aria-expanded={editingId === r.id}
                             onClick={() => {
@@ -157,27 +189,27 @@ export function AdminPanel({ role }: { role: Role }) {
                           </button>
                         )}
                         {r.status !== "published" && (
-                          <button type="button" className={btn} onClick={() => setStatus(r.id, "published")}>Одобрить</button>
+                          <button type="button" disabled={busyId !== null} className={btn} onClick={() => setStatus(r.id, "published")}>{busyId === r.id ? "Сохранение…" : "Одобрить"}</button>
                         )}
                         {r.status !== "hidden" && (
-                          <button type="button" className={btn} onClick={() => setStatus(r.id, "hidden")}>Скрыть</button>
+                          <button type="button" disabled={busyId !== null} className={btn} onClick={() => setStatus(r.id, "hidden")}>{busyId === r.id ? "Сохранение…" : "Скрыть"}</button>
                         )}
-                        {canEdit && <button type="button" className={`${btn} text-red-700`} onClick={() => remove(r.id)}>Удалить</button>}
+                        {canEdit && <button type="button" disabled={busyId !== null} className={`${btn} text-red-700`} onClick={() => remove(r.id)}>{busyId === r.id ? "Удаление…" : "Удалить"}</button>}
                       </div>
                       {savedId === r.id && <p role="status" className="mt-1.5 text-xs font-medium text-green-800">Изменения сохранены.</p>}
                     </td>
                   </tr>
-                  {canEdit && editingId === r.id && (
+                    {canEdit && editingId === r.id && (
                     <tr className="border-t border-line">
                       <td colSpan={5} className="p-0">
-                        <ReviewEditor review={r} onSave={(patch) => saveReview(r.id, patch)} onCancel={() => setEditingId(null)} />
+                        <ReviewEditor review={r} saving={busyId === r.id} onSave={(patch) => saveReview(r.id, patch)} onCancel={() => setEditingId(null)} />
                       </td>
                     </tr>
                   )}
                   </Fragment>
                 );
               })}
-              {reviews.length === 0 && (
+              {!loading && reviews.length === 0 && !reviewLoadError && (
                 <tr><td colSpan={5} className="px-3 py-8 text-center text-muted">Отзывов нет.</td></tr>
               )}
             </tbody>
@@ -187,8 +219,13 @@ export function AdminPanel({ role }: { role: Role }) {
 
       <section aria-labelledby="mod-reports">
         <h2 id="mod-reports" className="mb-3 text-lg font-bold">Жалобы ({reports.length})</h2>
-        {reports.length === 0 ? (
+        {reportLoadError && <p role="alert" className="mb-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">{reportLoadError}</p>}
+        {loading ? (
+          <p className="rounded-xl border border-line px-4 py-8 text-center text-sm text-muted" role="status">Загружаем жалобы…</p>
+        ) : reports.length === 0 && !reportLoadError ? (
           <p className="rounded-xl border border-dashed border-line px-4 py-8 text-center text-sm text-muted">Жалоб нет.</p>
+        ) : reports.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-line px-4 py-8 text-center text-sm text-muted">Не удалось получить очередь жалоб.</p>
         ) : (
           <ul className="space-y-3">
             {reports.map((p) => (
@@ -198,9 +235,9 @@ export function AdminPanel({ role }: { role: Role }) {
                   <p className="text-sm text-muted">{p.carTitle ?? `Отзыв ${p.reviewId}`} · жалоба от {p.from} · {p.status === "closed" ? "закрыта" : "открыта"}</p>
                   {p.details && <p className="mt-1 text-sm">{p.details}</p>}
                 </div>
-                {p.status !== "closed" && <div className="flex gap-2">
-                  <button type="button" className={btn} onClick={() => closeReport(p, true)}>Скрыть отзыв и закрыть</button>
-                  <button type="button" className={btn} onClick={() => closeReport(p, false)}>Отклонить и закрыть</button>
+                {p.status !== "closed" && <div className="flex flex-wrap gap-2">
+                  <button type="button" disabled={busyId !== null} className={btn} onClick={() => closeReport(p, true)}>{busyId === p.id ? "Сохранение…" : "Скрыть отзыв и закрыть"}</button>
+                  <button type="button" disabled={busyId !== null} className={btn} onClick={() => closeReport(p, false)}>{busyId === p.id ? "Сохранение…" : "Отклонить и закрыть"}</button>
                 </div>}
               </li>
             ))}

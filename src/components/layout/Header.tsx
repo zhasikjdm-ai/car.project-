@@ -7,6 +7,7 @@ import { canModerate, useAuth } from "@/lib/auth";
 
 const nav = [
   { href: "/cars", label: "Каталог" },
+  { href: "/reliable", label: "Надёжные автомобили" },
   { href: "/compare", label: "Сравнение" },
   { href: "/about", label: "О проекте" },
 ];

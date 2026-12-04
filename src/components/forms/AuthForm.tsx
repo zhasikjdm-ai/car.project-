@@ -4,16 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Field, FormStatus, inputCls } from "@/components/forms/Field";
-import { homeFor, loginRoles, useAuth } from "@/lib/auth";
-import type { Role } from "@/lib/data";
+import { homeFor, useAuth } from "@/lib/auth";
 
 type Errors = Partial<Record<"name" | "email" | "password" | "confirm", string>>;
-
-const roleHint: Record<Role, string> = {
-  Пользователь: "Пишите отзывы, оценивайте автомобили и управляйте своим профилем.",
-  Модератор: "Проверяйте отзывы и жалобы, скрывайте нарушения правил.",
-  Администратор: "Полное управление: модерация, автомобили, пользователи и роли.",
-};
 
 function safeNext(): string | null {
   const next = new URLSearchParams(window.location.search).get("next");
@@ -25,11 +18,11 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
   const router = useRouter();
   const { login, register } = useAuth();
 
-  const [role, setRole] = useState<Role>("Пользователь");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -47,45 +40,25 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
     setFormError("");
     if (Object.keys(next).length > 0) return;
 
-    const result = await (isRegister ? register(name, email, password) : login(email, password, role));
-    if (!result.ok) {
-      setFormError(result.error);
-      return;
+    setSubmitting(true);
+    try {
+      const result = await (isRegister ? register(name, email, password) : login(email, password));
+      if (!result.ok) {
+        setFormError(result.error);
+        return;
+      }
+      router.push((!isRegister && safeNext()) || homeFor(result.user.role));
+    } finally {
+      setSubmitting(false);
     }
-    router.push((!isRegister && safeNext()) || homeFor(result.user.role));
   }
 
   return (
     <div className="mx-auto w-full max-w-md rounded-2xl border border-line bg-white p-6 shadow-sm sm:p-8">
       <h1 className="text-2xl font-bold tracking-tight">{isRegister ? "Создать аккаунт" : "Вход в аккаунт"}</h1>
       <p className="mt-1 text-sm text-muted">
-        {isRegister ? "Чтобы публиковать отзывы и оценивать автомобили." : "Выберите, как вы хотите войти."}
+        {isRegister ? "Чтобы публиковать отзывы и оценивать автомобили." : "Введите данные аккаунта. Доступ зависит от роли, назначенной сервером."}
       </p>
-
-      {!isRegister && (
-        <div className="mt-5">
-          <div role="radiogroup" aria-label="Тип входа" className="grid grid-cols-3 gap-1 rounded-xl bg-mist p-1">
-            {loginRoles.map((r) => (
-              <button
-                key={r}
-                type="button"
-                role="radio"
-                aria-checked={role === r}
-                onClick={() => {
-                  setRole(r);
-                  setFormError("");
-                }}
-                className={`rounded-lg px-2 py-2 text-xs font-semibold sm:text-sm ${
-                  role === r ? "bg-ink text-white shadow-sm" : "text-ink-3 hover:bg-white"
-                }`}
-              >
-                {r === "Администратор" ? "Админ" : r}
-              </button>
-            ))}
-          </div>
-          <p className="mt-2 text-xs text-muted">{roleHint[role]}</p>
-        </div>
-      )}
 
       <form onSubmit={onSubmit} noValidate className="mt-5 space-y-4">
         {isRegister && (
@@ -127,8 +100,8 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
 
         {formError && <FormStatus tone="error">{formError}</FormStatus>}
 
-        <button type="submit" className="w-full rounded-lg bg-accent px-4 py-3 font-semibold text-ink hover:brightness-95">
-          {isRegister ? "Зарегистрироваться" : `Войти как ${role === "Администратор" ? "админ" : role.toLowerCase()}`}
+        <button type="submit" disabled={submitting} className="w-full rounded-lg bg-accent px-4 py-3 font-semibold text-ink hover:brightness-95 disabled:opacity-60">
+          {submitting ? "Проверка…" : isRegister ? "Зарегистрироваться" : "Войти"}
         </button>
       </form>
 

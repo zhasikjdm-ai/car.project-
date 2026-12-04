@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { CarImage } from "@/components/ui/CarImage";
 import { CarPhotoCredit } from "@/components/ui/CarPhotoCredit";
-import { EmptyState } from "@/components/ui/ui";
+import { EmptyState, pluralReviews } from "@/components/ui/ui";
 import {
   bestVariant,
   carTitle,
@@ -14,6 +14,7 @@ import {
   type CarEntry,
   type Ratings,
 } from "@/lib/data";
+import { MIN_RELIABILITY_REVIEWS, reliabilityScore } from "@/lib/reliability";
 
 const SLOTS = 3;
 const keyOf = (c: CarEntry) => `${c.brand.slug}/${c.model.slug}/${c.gen.slug}`;
@@ -43,17 +44,21 @@ export function Compare({ cars }: { cars: CarEntry[] }) {
     { label: "Макс. скорость, км/ч", get: (c) => { const v = bestVariant(c.gen); return v ? String(v.maxSpeed) : "—"; } },
     { label: "Комплектаций", get: (c) => String(c.gen.trims.length) },
     {
-      label: "Общая оценка",
+      label: "Надёжность",
       get: (c) => {
         const r = c.rating;
-        return r ? `${r.overall.toFixed(1)} (${r.count})` : "нет оценок";
+        if (!r || r.count === 0) return "нет опубликованных отзывов";
+        const score = reliabilityScore(r);
+        return score === null
+          ? `нужно ещё ${MIN_RELIABILITY_REVIEWS - r.count} ${MIN_RELIABILITY_REVIEWS - r.count === 1 ? "отзыв" : "отзыва"}`
+          : `${score.toFixed(1)} (${r.count} ${pluralReviews(r.count)})`;
       },
     },
     ...(Object.keys(ratingLabels) as (keyof Ratings)[]).map((k) => ({
       label: ratingLabels[k],
       get: (c: CarEntry) => {
         const r = c.rating;
-        return r ? r.categories[k].toFixed(1) : "—";
+        return reliabilityScore(r) !== null ? r!.categories[k].toFixed(1) : "—";
       },
     })),
   ];
@@ -120,7 +125,7 @@ export function Compare({ cars }: { cars: CarEntry[] }) {
           </div>
         )}
         <p className="mt-3 text-xs text-muted">
-          Для каждого поколения показана версия с максимальной мощностью. Данные демонстрационные.
+          Для каждого поколения показана версия с максимальной мощностью. Оценки рассчитаны по опубликованным отзывам; рейтинг доступен после {MIN_RELIABILITY_REVIEWS} отзывов.
         </p>
       </div>
     </div>

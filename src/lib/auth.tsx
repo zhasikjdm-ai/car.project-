@@ -4,7 +4,6 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { Role } from "@/lib/data";
 
 export interface SessionUser { id: string; name: string; email: string; role: Role; }
-export const loginRoles: Role[] = ["Пользователь", "Модератор", "Администратор"];
 export const canModerate = (role?: Role) => role === "Модератор" || role === "Администратор";
 export const isAdmin = (role?: Role) => role === "Администратор";
 export const homeFor = (role: Role) => (canModerate(role) ? "/admin" : "/profile");
@@ -13,7 +12,7 @@ type Result = { ok: true; user: SessionUser } | { ok: false; error: string };
 interface AuthState {
   user: SessionUser | null; ready: boolean;
   refreshUser: () => Promise<void>;
-  login: (email: string, password: string, role: Role) => Promise<Result>;
+  login: (email: string, password: string) => Promise<Result>;
   register: (name: string, email: string, password: string) => Promise<Result>;
   logout: () => Promise<void>;
 }
@@ -43,12 +42,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     refreshUser().finally(() => setReady(true));
   }, [refreshUser]);
-  const login = useCallback<AuthState["login"]>(async (email, password, role) => {
-    const result = await authRequest("/api/auth/login", { email, password, role });
-    if (result.ok && result.user.role !== role) {
-      await fetch("/api/auth/logout", { method: "POST" });
-      return { ok: false, error: `Этот аккаунт относится к роли «${result.user.role}».` };
-    }
+  const login = useCallback<AuthState["login"]>(async (email, password) => {
+    const result = await authRequest("/api/auth/login", { email, password });
     if (result.ok) setUser(result.user);
     return result;
   }, []);

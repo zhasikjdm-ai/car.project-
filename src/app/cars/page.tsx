@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Catalog } from "@/components/cars/Catalog";
-import { Container, PageHeader } from "@/components/ui/ui";
+import { Container, DataError, PageHeader } from "@/components/ui/ui";
 import { carsWithRatingsFromDatabase } from "@/lib/server/cars";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +13,12 @@ export const metadata: Metadata = {
 };
 
 export default async function CarsPage() {
-  const cars = await carsWithRatingsFromDatabase();
+  let cars;
+  try {
+    cars = await carsWithRatingsFromDatabase();
+  } catch {
+    return <><PageHeader title="Каталог автомобилей" crumbs={[{ label: "Главная", href: "/" }, { label: "Каталог" }]} /><Container className="py-8"><DataError resource="каталог автомобилей" /></Container></>;
+  }
   return (
     <>
       <PageHeader

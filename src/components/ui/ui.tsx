@@ -80,7 +80,13 @@ export function Stars({ value, className = "" }: { value: number; className?: st
 
 export function RatingBadge({ value, count }: { value: number | null; count?: number }) {
   if (value === null) {
-    return <span className="text-sm text-muted">Нет оценок</span>;
+    return (
+      <span className="text-sm text-muted">
+        {count === undefined || count === 0
+          ? "Нет оценок"
+          : `Недостаточно данных (${count} ${pluralReviews(count)})`}
+      </span>
+    );
   }
   return (
     <span className="inline-flex items-center gap-2">
@@ -174,6 +180,15 @@ export function EmptyState({ title, text }: { title: string; text?: string }) {
     <div className="rounded-xl border border-dashed border-line px-6 py-12 text-center">
       <p className="font-semibold">{title}</p>
       {text && <p className="mt-1 text-sm text-muted">{text}</p>}
+    </div>
+  );
+}
+
+export function DataError({ resource }: { resource: string }) {
+  return (
+    <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-5 py-6 text-sm text-red-900">
+      <p>Не удалось загрузить {resource}. Проверьте соединение и попробуйте ещё раз.</p>
+      <a href="" className="mt-2 inline-block font-semibold underline underline-offset-2">Повторить загрузку</a>
     </div>
   );
 }

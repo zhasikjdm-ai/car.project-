@@ -19,10 +19,12 @@ export function ReviewEditor({
   review,
   onSave,
   onCancel,
+  saving = false,
 }: {
   review: Review;
-  onSave: (patch: ReviewPatch) => void;
+  onSave: (patch: ReviewPatch) => void | Promise<void>;
   onCancel: () => void;
+  saving?: boolean;
 }) {
   const [errors, setErrors] = useState<Errors>({});
   const id = `edit-${review.id}`;
@@ -46,7 +48,7 @@ export function ReviewEditor({
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-4 bg-mist/60 p-4" aria-label={`Редактирование отзыва ${review.id}`}>
+    <form onSubmit={onSubmit} noValidate className="space-y-4 bg-mist/60 p-4" aria-label={`Редактирование отзыва ${review.id}`} aria-busy={saving}>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id={`${id}-pros`} label="Достоинства" error={errors.pros}>
           <textarea id={`${id}-pros`} name="pros" rows={3} defaultValue={review.pros} className={inputCls} aria-invalid={!!errors.pros} />
@@ -66,8 +68,8 @@ export function ReviewEditor({
         </select>
       </Field>
       <div className="flex flex-wrap items-center gap-3">
-        <button type="submit" className="rounded-lg bg-ink px-5 py-2 text-sm font-semibold text-white hover:bg-ink-2">Сохранить</button>
-        <button type="button" onClick={onCancel} className="rounded-lg border border-line bg-white px-5 py-2 text-sm font-medium hover:bg-mist">Отмена</button>
+        <button type="submit" disabled={saving} className="rounded-lg bg-ink px-5 py-2 text-sm font-semibold text-white hover:bg-ink-2 disabled:opacity-60">{saving ? "Сохранение…" : "Сохранить"}</button>
+        <button type="button" disabled={saving} onClick={onCancel} className="rounded-lg border border-line bg-white px-5 py-2 text-sm font-medium hover:bg-mist disabled:opacity-60">Отмена</button>
         <Link href={`/reviews/${review.id}/edit`} className="text-sm font-semibold text-accent-dark hover:underline">
           Полная форма (оценки, автомобиль, пробег)
         </Link>
