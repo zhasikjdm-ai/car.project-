@@ -854,6 +854,7 @@ export interface Report {
   reviewId: string;
   reason: string;
   from: string;
+  carTitle?: string;
   details?: string;
   status?: "open" | "closed";
   createdAt?: string;
