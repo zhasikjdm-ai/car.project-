@@ -57,6 +57,7 @@ async function initializeDatabase() {
         body TEXT NOT NULL,
         description TEXT NOT NULL,
         image_url TEXT NOT NULL,
+        variants_json JSONB NOT NULL DEFAULT '[]'::jsonb,
         specs_json JSONB NOT NULL,
         UNIQUE (brand, model, generation)
       );
@@ -86,6 +87,13 @@ async function initializeDatabase() {
       CREATE INDEX IF NOT EXISTS reviews_car_status_date
         ON reviews (car_id, status, date DESC);
     `);
+    await client.query(`
+      ALTER TABLE cars ADD COLUMN IF NOT EXISTS variants_json JSONB NOT NULL DEFAULT '[]'::jsonb;
+      UPDATE cars
+         SET variants_json = COALESCE(specs_json->'variants', '[]'::jsonb)
+       WHERE variants_json = '[]'::jsonb
+         AND jsonb_typeof(specs_json->'variants') = 'array';
+    `);
 
     const carCount = Number((await client.query("SELECT COUNT(*) AS count FROM cars")).rows[0]?.count ?? 0);
     if (carCount === 0) {
@@ -96,7 +104,7 @@ async function initializeDatabase() {
       );
       const values: Array<string | number | null> = [];
       const valueGroups = cars.map(({ brand, model, generation }, index) => {
-        const offset = index * 11;
+        const offset = index * 12;
         values.push(
           `${brand.slug}/${model.slug}/${generation.slug}`,
           brand.slug,
@@ -108,15 +116,16 @@ async function initializeDatabase() {
           generation.body,
           generation.description,
           carPhoto(`${brand.slug}/${model.slug}/${generation.slug}`),
-          JSON.stringify({ variants: generation.variants, trims: generation.trims, problems: generation.problems }),
+          JSON.stringify(generation.variants),
+          JSON.stringify({ trims: generation.trims, problems: generation.problems }),
         );
-        return `($${offset + 1},$${offset + 2},$${offset + 3},$${offset + 4},$${offset + 5},$${offset + 6},$${offset + 7},$${offset + 8},$${offset + 9},$${offset + 10},$${offset + 11}::jsonb)`;
+        return `($${offset + 1},$${offset + 2},$${offset + 3},$${offset + 4},$${offset + 5},$${offset + 6},$${offset + 7},$${offset + 8},$${offset + 9},$${offset + 10},$${offset + 11}::jsonb,$${offset + 12}::jsonb)`;
       });
 
       if (valueGroups.length) {
         await client.query(
           `INSERT INTO cars
-            (id, brand, model, generation, title, year_from, year_to, body, description, image_url, specs_json)
+            (id, brand, model, generation, title, year_from, year_to, body, description, image_url, variants_json, specs_json)
            VALUES ${valueGroups.join(",")}
            ON CONFLICT (id) DO NOTHING`,
           values,

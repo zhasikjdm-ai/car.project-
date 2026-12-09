@@ -25,8 +25,9 @@ export function ReliableList({ cars }: { cars: CarEntry[] }) {
     const filtered = cars.filter(({ brand: b, gen }) => {
       if (brand && b.slug !== brand) return false;
       if (year && (!Number.isInteger(selectedYear) || selectedYear < gen.yearFrom || selectedYear > (gen.yearTo ?? new Date().getFullYear()))) return false;
-      if (fuel && !gen.variants.some((variant) => variant.fuel === fuel)) return false;
-      if (transmission && !gen.variants.some((variant) => variant.transmission === transmission)) return false;
+      if ((fuel || transmission) && !gen.variants.some((variant) =>
+        (!fuel || variant.fuel === fuel) && (!transmission || variant.transmission === transmission)
+      )) return false;
       return true;
     });
     return filtered.sort((a, b) => {

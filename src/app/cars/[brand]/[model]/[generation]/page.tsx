@@ -1,17 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import Link from "next/link";
-import { ProblemCard } from "@/components/cars/ProblemCard";
-import { ReviewCard } from "@/components/reviews/ReviewCard";
 import { CarImage } from "@/components/ui/CarImage";
 import { CarPhotoCredit } from "@/components/ui/CarPhotoCredit";
-import { Tabs } from "@/components/ui/Tabs";
+import { GenerationNav } from "@/components/cars/GenerationNav";
 import {
   Badge,
   ButtonLink,
   Container,
   DataError,
-  EmptyState,
   RatingBadge,
   RatingBars,
   Stars,
@@ -89,115 +85,6 @@ export default async function GenerationPage({ params }: Props) {
     </div>
   );
 
-  const specs = (
-    <div>
-      <h2 className="mb-4 text-xl font-bold">Технические характеристики</h2>
-      <div className="overflow-x-auto rounded-xl border border-line">
-        <table className="w-full min-w-[40rem] border-collapse text-left text-sm">
-          <caption className="sr-only">Характеристики версий {carTitle(car)}</caption>
-          <thead className="bg-mist">
-            <tr>
-              {["Двигатель", "Топливо", "Коробка", "Привод", "Расход, л/100 км", "Разгон 0–100, с", "Макс. скорость, км/ч"].map((h) => (
-                <th key={h} scope="col" className="px-3 py-3 font-semibold">
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {g.variants.map((v) => (
-              <tr key={v.id} className="border-t border-line">
-                <th scope="row" className="px-3 py-3 font-medium">{v.engine}</th>
-                <td className="px-3 py-3">{v.fuel}</td>
-                <td className="px-3 py-3">{v.transmission}</td>
-                <td className="px-3 py-3">{v.drive}</td>
-                <td className="px-3 py-3">{v.consumption.toFixed(1)}</td>
-                <td className="px-3 py-3">{v.acceleration.toFixed(1)}</td>
-                <td className="px-3 py-3">{v.maxSpeed}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className="mt-3 text-xs text-muted">Значения приблизительные. Неизвестные параметры не заполняются.</p>
-    </div>
-  );
-
-  const trims = (
-    <div>
-      <h2 className="mb-4 text-xl font-bold">Комплектации</h2>
-      <div className="grid gap-5 md:grid-cols-2">
-        {g.trims.map((t) => (
-          <article key={t.name} className="rounded-xl border border-line p-5">
-            <h3 className="text-lg font-semibold">{t.name}</h3>
-            <p className="mt-1 text-sm text-muted">{t.summary}</p>
-            {[
-              ["Оснащение", t.features],
-              ["Безопасность", t.safety],
-              ["Опции", t.options],
-            ].map(([title, items]) => (
-              <div key={title as string} className="mt-4">
-                <h4 className="text-sm font-semibold">{title as string}</h4>
-                <ul className="mt-1.5 space-y-1 text-sm text-ink-3">
-                  {(items as string[]).map((it) => (
-                    <li key={it} className="flex gap-2">
-                      <span aria-hidden="true" className="text-accent-dark">•</span>
-                      {it}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </article>
-        ))}
-      </div>
-    </div>
-  );
-
-  const problems = (
-    <div>
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
-        <h2 className="text-xl font-bold">Болячки и неисправности</h2>
-        <Link href={`${base}/problems`} className="text-sm font-semibold text-accent-dark hover:underline">
-          Отдельная страница →
-        </Link>
-      </div>
-      <p className="mb-4 rounded-lg bg-mist p-3 text-sm text-muted">
-        Справочная информация: неисправность может не возникнуть у конкретного автомобиля. Стоимость ремонта ориентировочная.
-      </p>
-      <div className="space-y-4">
-        {g.problems.map((p) => (
-          <ProblemCard key={p.id} problem={p} />
-        ))}
-      </div>
-    </div>
-  );
-
-  const reviewsTab = (
-    <div>
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
-        <h2 className="text-xl font-bold">Отзывы владельцев</h2>
-        <div className="flex gap-4 text-sm font-semibold">
-          <Link href={`${base}/reviews`} className="text-accent-dark hover:underline">
-            Все отзывы →
-          </Link>
-          <Link href="/reviews/new" className="text-accent-dark hover:underline">
-            Написать отзыв
-          </Link>
-        </div>
-      </div>
-      {list.length ? (
-        <div className="space-y-4">
-          {list.slice(0, 3).map((r) => (
-            <ReviewCard key={r.id} review={r} />
-          ))}
-        </div>
-      ) : (
-        <EmptyState title="Отзывов пока нет" text="Станьте первым, кто поделится опытом." />
-      )}
-    </div>
-  );
-
   return (
     <>
       <section className="bg-ink text-white">
@@ -256,16 +143,8 @@ export default async function GenerationPage({ params }: Props) {
       </section>
 
       <Container className="py-8">
-        <Tabs
-          idPrefix="gen"
-          tabs={[
-            { id: "overview", label: "Обзор", content: overview },
-            { id: "specs", label: "Характеристики", content: specs },
-            { id: "trims", label: "Комплектации", content: trims },
-            { id: "problems", label: "Болячки", content: problems },
-            { id: "reviews", label: `Отзывы (${list.length})`, content: reviewsTab },
-          ]}
-        />
+        <GenerationNav base={base} active="overview" />
+        {overview}
       </Container>
     </>
   );

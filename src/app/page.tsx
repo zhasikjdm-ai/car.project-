@@ -110,9 +110,10 @@ export default async function Home() {
       <Container className="py-12">
         <div className="mb-5 flex items-end justify-between gap-4">
           <h2 className="text-2xl font-bold tracking-tight">Последние отзывы</h2>
-          <Link href="/reviews/new" className="text-sm font-semibold text-accent-dark hover:underline">
-            Написать отзыв →
-          </Link>
+          <div className="flex flex-wrap gap-4">
+            <Link href="/reviews" className="text-sm font-semibold text-accent-dark hover:underline">Все отзывы →</Link>
+            <Link href="/reviews/new" className="text-sm font-semibold text-accent-dark hover:underline">Написать отзыв →</Link>
+          </div>
         </div>
         <div className="grid gap-5 lg:grid-cols-3">
           {latest.map((r) => (

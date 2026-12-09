@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ProblemCard } from "@/components/cars/ProblemCard";
+import { GenerationNav } from "@/components/cars/GenerationNav";
 import { ButtonLink, Container, DataError, DemoNotice, PageHeader } from "@/components/ui/ui";
 import { carTitle, genHref } from "@/lib/data";
 import { carFromDatabase } from "@/lib/server/cars";
@@ -43,13 +44,14 @@ export default async function ProblemsPage({ params }: Props) {
           Отзывы владельцев
         </ButtonLink>
       </PageHeader>
-      <Container className="space-y-4 py-8">
-        <DemoNotice>
-          Справочная информация: неисправность не обязательно возникнет у конкретного автомобиля, а указанная стоимость ремонта — ориентир.
-        </DemoNotice>
-        {car.gen.problems.map((p) => (
-          <ProblemCard key={p.id} problem={p} />
-        ))}
+      <Container className="py-8">
+        <GenerationNav base={base} active="problems" />
+        <div className="space-y-4">
+          <DemoNotice>
+            Справочная информация: неисправность не обязательно возникнет у конкретного автомобиля, а указанная стоимость ремонта — ориентир.
+          </DemoNotice>
+          {car.gen.problems.map((p) => <ProblemCard key={p.id} problem={p} />)}
+        </div>
       </Container>
     </>
   );

@@ -45,6 +45,19 @@ export async function latestReviewsFromDatabase(limit = 3): Promise<Review[]> {
   return rows.map(decode);
 }
 
+export async function publishedReviewsFromDatabase(): Promise<Review[]> {
+  const { rows } = await query<StoredReview>(
+    `SELECT reviews.id, reviews.author, reviews.date, reviews.ownership, reviews.mileage, reviews.year,
+            reviews.trim, reviews.yearly_cost AS "yearlyCost", reviews.ratings_json AS ratings,
+            reviews.pros, reviews.cons, reviews.text, reviews.helpful, reviews.status,
+            cars.brand, cars.model, cars.generation, cars.title AS "carTitle"
+       FROM reviews JOIN cars ON cars.id=reviews.car_id
+      WHERE reviews.status='published'
+      ORDER BY reviews.date DESC`,
+  );
+  return rows.map(decode);
+}
+
 export async function reviewFromDatabaseById(id: string): Promise<Review | undefined> {
   const { rows } = await query<StoredReview>(
     `SELECT reviews.id, reviews.author, reviews.date, reviews.ownership, reviews.mileage, reviews.year,

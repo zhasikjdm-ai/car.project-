@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { CarCard } from "@/components/cars/CarCard";
 import { EmptyState } from "@/components/ui/ui";
-import { type Body, type CarEntry, type Drive, type Fuel, type Transmission } from "@/lib/data";
+import { type Body, type CarEntry, type Drive, type Fuel, type Transmission, type Variant } from "@/lib/data";
 import { reliabilityScore } from "@/lib/reliability";
 
 const CURRENT_YEAR = new Date().getFullYear();
@@ -13,9 +13,21 @@ const fuels: Fuel[] = ["Бензин", "Дизель", "Гибрид"];
 const transmissions: Transmission[] = ["АКПП", "МКПП", "Вариатор", "Робот"];
 const drives: Drive[] = ["Передний", "Задний", "Полный"];
 
-type Sort = "rating" | "name" | "year";
+type Sort = "rating" | "name" | "year" | "volume" | "acceleration";
 
 const selectCls = "w-full rounded-lg border border-line bg-white px-3 py-2 text-sm";
+
+type VariantFilters = { fuel: string; transmission: string; drive: string; volume: string; acceleration: string };
+
+function matchesVariant(variant: Variant, filters: VariantFilters) {
+  const volume = filters.volume ? Number(filters.volume) : null;
+  const maxAcceleration = filters.acceleration ? Number(filters.acceleration) : null;
+  return (!filters.fuel || variant.fuel === filters.fuel) &&
+    (!filters.transmission || variant.transmission === filters.transmission) &&
+    (!filters.drive || variant.drive === filters.drive) &&
+    (volume === null || Math.abs(variant.volume - volume) < 0.01) &&
+    (maxAcceleration === null || variant.acceleration <= maxAcceleration);
+}
 
 export function Catalog({ cars }: { cars: CarEntry[] }) {
   const params = useSearchParams();
@@ -25,30 +37,39 @@ export function Catalog({ cars }: { cars: CarEntry[] }) {
   const [fuel, setFuel] = useState("");
   const [transmission, setTransmission] = useState("");
   const [drive, setDrive] = useState("");
+  const [volume, setVolume] = useState("");
+  const [acceleration, setAcceleration] = useState("");
   const [sort, setSort] = useState<Sort>("rating");
+  const engineVolumes = [...new Set(cars.flatMap((car) => car.gen.variants.map((variant) => variant.volume)).filter(Number.isFinite))]
+    .sort((a, b) => a - b)
+    .map(String);
 
   const results = useMemo(() => {
     const needle = q.trim().toLowerCase();
     const y = year ? Number(year) : null;
+    const variantFilters = { fuel, transmission, drive, volume, acceleration };
+    const hasVariantFilters = Object.values(variantFilters).some(Boolean);
     const list = cars.filter(({ brand, model, gen }) => {
       const hay = `${brand.name} ${model.name} ${gen.name}`.toLowerCase();
       if (needle && !needle.split(/\s+/).every((w) => hay.includes(w))) return false;
       if (y !== null && !(y >= gen.yearFrom && y <= (gen.yearTo ?? CURRENT_YEAR))) return false;
       if (body && gen.body !== body) return false;
-      if (fuel && !gen.variants.some((v) => v.fuel === fuel)) return false;
-      if (transmission && !gen.variants.some((v) => v.transmission === transmission)) return false;
-      if (drive && !gen.variants.some((v) => v.drive === drive)) return false;
+      if (hasVariantFilters && !gen.variants.some((variant) => matchesVariant(variant, variantFilters))) return false;
       return true;
     });
     const score = (c: CarEntry) => reliabilityScore(c.rating) ?? -1;
+    const largestEngine = (c: CarEntry) => Math.max(0, ...c.gen.variants.map((variant) => variant.volume));
+    const quickestAcceleration = (c: CarEntry) => Math.min(Infinity, ...c.gen.variants.map((variant) => variant.acceleration));
     return [...list].sort((a, b) => {
       if (sort === "name") return `${a.brand.name} ${a.model.name}`.localeCompare(`${b.brand.name} ${b.model.name}`, "ru");
       if (sort === "year") return b.gen.yearFrom - a.gen.yearFrom;
+      if (sort === "volume") return largestEngine(b) - largestEngine(a);
+      if (sort === "acceleration") return quickestAcceleration(a) - quickestAcceleration(b);
       return score(b) - score(a);
     });
-  }, [cars, q, year, body, fuel, transmission, drive, sort]);
+  }, [cars, q, year, body, fuel, transmission, drive, volume, acceleration, sort]);
 
-  const active = [year, body, fuel, transmission, drive].filter(Boolean).length + (q ? 1 : 0);
+  const active = [year, body, fuel, transmission, drive, volume, acceleration].filter(Boolean).length + (q ? 1 : 0);
 
   function reset() {
     setQ("");
@@ -57,6 +78,8 @@ export function Catalog({ cars }: { cars: CarEntry[] }) {
     setFuel("");
     setTransmission("");
     setDrive("");
+    setVolume("");
+    setAcceleration("");
   }
 
   return (
@@ -90,7 +113,7 @@ export function Catalog({ cars }: { cars: CarEntry[] }) {
                   id="year"
                   type="number"
                   inputMode="numeric"
-                  min={2000}
+                  min={1885}
                   max={CURRENT_YEAR}
                   value={year}
                   onChange={(e) => setYear(e.target.value)}
@@ -99,9 +122,25 @@ export function Catalog({ cars }: { cars: CarEntry[] }) {
                 />
               </div>
               <Select id="body" label="Тип кузова" value={body} onChange={setBody} options={bodies} />
-              <Select id="fuel" label="Двигатель (топливо)" value={fuel} onChange={setFuel} options={fuels} />
+              <Select id="fuel" label="Топливо" value={fuel} onChange={setFuel} options={fuels} />
+              <Select id="volume" label="Объём двигателя, л" value={volume} onChange={setVolume} options={engineVolumes} />
               <Select id="trans" label="Коробка передач" value={transmission} onChange={setTransmission} options={transmissions} />
               <Select id="drive" label="Привод" value={drive} onChange={setDrive} options={drives} />
+              <div>
+                <label htmlFor="acceleration" className="mb-1 block text-sm">Разгон 0–100, не более (с)</label>
+                <input
+                  id="acceleration"
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  max={60}
+                  step={0.1}
+                  value={acceleration}
+                  onChange={(e) => setAcceleration(e.target.value)}
+                  placeholder="например, 10"
+                  className={selectCls}
+                />
+              </div>
             </div>
           </details>
 
@@ -127,6 +166,8 @@ export function Catalog({ cars }: { cars: CarEntry[] }) {
               <option value="rating">По оценке</option>
               <option value="name">По названию</option>
               <option value="year">По году выпуска</option>
+              <option value="volume">По объёму двигателя</option>
+              <option value="acceleration">По разгону 0–100</option>
             </select>
           </div>
         </div>
@@ -137,7 +178,14 @@ export function Catalog({ cars }: { cars: CarEntry[] }) {
           <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
             {results.map((c) => (
               <li key={`${c.brand.slug}/${c.model.slug}/${c.gen.slug}`}>
-                <CarCard car={c} />
+                <CarCard
+                  car={c}
+                  matchingVariant={
+                    Object.values({ fuel, transmission, drive, volume, acceleration }).some(Boolean)
+                      ? c.gen.variants.find((variant) => matchesVariant(variant, { fuel, transmission, drive, volume, acceleration }))
+                      : undefined
+                  }
+                />
               </li>
             ))}
           </ul>

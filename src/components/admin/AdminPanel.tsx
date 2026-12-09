@@ -2,9 +2,6 @@
 
 import { Fragment, useEffect, useState } from "react";
 import { ReviewEditor, type ReviewPatch } from "@/components/admin/ReviewEditor";
-import { CarsAdminSection } from "@/components/admin/CarsAdminSection";
-import { UsersAdminSection } from "@/components/admin/UsersAdminSection";
-import { Tabs } from "@/components/ui/Tabs";
 import { Badge } from "@/components/ui/ui";
 import { formatDate, reviewOverall, type Report, type ReviewStatus, type Role, type Review } from "@/lib/data";
 
@@ -15,7 +12,7 @@ const th = "px-3 py-3 font-semibold";
 const td = "px-3 py-3 align-top";
 const btn = "rounded-md border border-line px-2.5 py-1 text-xs font-medium hover:bg-mist";
 
-export function AdminPanel({ role }: { role: Role }) {
+export function AdminPanel({ role, section }: { role: Role; section: "reviews" | "reports" }) {
   const [reviews, setReviews] = useState<Review[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -30,26 +27,29 @@ export function AdminPanel({ role }: { role: Role }) {
 
   useEffect(() => {
     const load = async () => {
-      const [reviewResponse, reportResponse] = await Promise.all([fetch("/api/reviews"), fetch("/api/reports")]);
-      const [reviewData, reportData] = await Promise.all([
-        reviewResponse.json().catch(() => ({})), reportResponse.json().catch(() => ({})),
-      ]);
-      if (Array.isArray(reviewData.reviews)) {
-        setReviews((reviewData.reviews as (Review & { carId: string })[]).map(({ carId, ...review }) => {
+      if (section === "reviews") {
+        const response = await fetch("/api/reviews");
+        const data = await response.json().catch(() => ({}));
+        if (Array.isArray(data.reviews)) {
+          setReviews((data.reviews as (Review & { carId: string })[]).map(({ carId, ...review }) => {
             const [brand, model, generation] = carId.split("/");
             return { ...review, brand, model, generation };
           }));
-      } else if (!reviewResponse.ok) {
-        setReviewLoadError(reviewData.error ?? "Не удалось загрузить отзывы из базы.");
+        } else if (!response.ok) {
+          setReviewLoadError(data.error ?? "Не удалось загрузить отзывы из базы.");
+        }
+      } else {
+        const response = await fetch("/api/reports");
+        const data = await response.json().catch(() => ({}));
+        if (Array.isArray(data.reports)) setReports(data.reports as Report[]);
+        else if (!response.ok) setReportLoadError(data.error ?? "Не удалось загрузить жалобы из базы.");
       }
-      if (Array.isArray(reportData.reports)) setReports(reportData.reports as Report[]);
-      else if (!reportResponse.ok) setReportLoadError(reportData.error ?? "Не удалось загрузить жалобы из базы.");
     };
     load().catch(() => {
-      setReviewLoadError("Не удалось загрузить отзывы из базы.");
-      setReportLoadError("Не удалось загрузить жалобы из базы.");
+      if (section === "reviews") setReviewLoadError("Не удалось загрузить отзывы из базы.");
+      else setReportLoadError("Не удалось загрузить жалобы из базы.");
     }).finally(() => setLoading(false));
-  }, []);
+  }, [section]);
 
   const saveReview = async (id: string, patch: ReviewPatch) => {
     const current = reviews.find((review) => review.id === id);
@@ -141,6 +141,7 @@ export function AdminPanel({ role }: { role: Role }) {
     <div className="space-y-8">
       {serverError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{serverError}</p>}
       {actionNotice && <p role="status" className="rounded-lg bg-green-50 p-3 text-sm text-green-900">{actionNotice}</p>}
+      {section === "reviews" && (
       <section aria-labelledby="mod-queue">
         <h2 id="mod-queue" className="mb-3 text-lg font-bold">Отзывы ({reviews.length}), ожидают проверки: {pending.length}</h2>
         {reviewLoadError && <p role="alert" className="mb-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">{reviewLoadError}</p>}
@@ -216,7 +217,8 @@ export function AdminPanel({ role }: { role: Role }) {
           </table>
         </div>
       </section>
-
+      )}
+      {section === "reports" && (
       <section aria-labelledby="mod-reports">
         <h2 id="mod-reports" className="mb-3 text-lg font-bold">Жалобы ({reports.length})</h2>
         {reportLoadError && <p role="alert" className="mb-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">{reportLoadError}</p>}
@@ -244,14 +246,8 @@ export function AdminPanel({ role }: { role: Role }) {
           </ul>
         )}
       </section>
+      )}
     </div>
   );
-
-  const tabs = [{ id: "mod", label: `Модерация (${pending.length + reports.length})`, content: moderation }];
-  // Справочник автомобилей и роли доступны только администратору
-  if (role === "Администратор") {
-    tabs.push({ id: "cars", label: "Автомобили", content: <CarsAdminSection /> }, { id: "users", label: "Пользователи", content: <UsersAdminSection /> });
-  }
-
-  return <Tabs idPrefix="admin" tabs={tabs} />;
+  return moderation;
 }

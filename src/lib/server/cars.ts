@@ -24,6 +24,7 @@ type StoredCar = {
   body: string;
   description: string;
   imageUrl: string;
+  variants: unknown;
   specs: unknown;
 };
 
@@ -52,9 +53,22 @@ function decodeSpecs(value: unknown): CarSpecs {
   return value && typeof value === "object" ? value as CarSpecs : {};
 }
 
+function decodeVariants(value: unknown): Variant[] | undefined {
+  if (typeof value === "string") {
+    try {
+      const parsed: unknown = JSON.parse(value);
+      return Array.isArray(parsed) ? parsed as Variant[] : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+  return Array.isArray(value) ? value as Variant[] : undefined;
+}
+
 function mapCar(row: StoredCar): CarEntry {
   const base = getReferenceCar(row.brand, row.model, row.generation);
   const specs = decodeSpecs(row.specs);
+  const variants = decodeVariants(row.variants) ?? specs.variants ?? base?.gen.variants ?? [];
   const meta = specs.meta ?? {};
   const brandName = meta.brandName ?? base?.brand.name ?? slugLabel(row.brand);
   const modelName = meta.modelName ?? base?.model.name ?? slugLabel(row.model);
@@ -93,17 +107,17 @@ function mapCar(row: StoredCar): CarEntry {
     yearTo: row.yearTo === null ? null : Number(row.yearTo),
     body: row.body as Body,
     description: row.description,
-    variants: specs.variants ?? base?.gen.variants ?? [],
+    variants,
     trims: specs.trims ?? base?.gen.trims ?? [],
     problems: specs.problems ?? base?.gen.problems ?? [],
   };
-  return { brand, model, gen, title: row.title, imageUrl: row.imageUrl, specs: specs as Record<string, unknown> };
+  return { brand, model, gen, title: row.title, imageUrl: row.imageUrl, specs: { ...specs, variants } as Record<string, unknown> };
 }
 
 export async function carsFromDatabase(): Promise<CarEntry[]> {
   const { rows } = await query<StoredCar & Record<string, unknown>>(
     `SELECT id, brand, model, generation, title, year_from AS "yearFrom", year_to AS "yearTo",
-            body, description, image_url AS "imageUrl", specs_json AS specs
+            body, description, image_url AS "imageUrl", variants_json AS variants, specs_json AS specs
        FROM cars
       ORDER BY brand, model, year_from DESC`,
   );

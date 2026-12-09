@@ -13,7 +13,7 @@ import {
   type Review,
 } from "@/lib/data";
 
-export function ReviewCard({ review, showCar = false }: { review: Review; showCar?: boolean }) {
+export function ReviewCard({ review, showCar = true }: { review: Review; showCar?: boolean }) {
   const car = getCar(review.brand, review.model, review.generation);
   const overall = reviewOverall(review);
   return (

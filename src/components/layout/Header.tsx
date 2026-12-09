@@ -7,6 +7,7 @@ import { canModerate, useAuth } from "@/lib/auth";
 
 const nav = [
   { href: "/cars", label: "Каталог" },
+  { href: "/reviews", label: "Отзывы" },
   { href: "/reliable", label: "Надёжные автомобили" },
   { href: "/compare", label: "Сравнение" },
   { href: "/about", label: "О проекте" },
@@ -26,6 +27,7 @@ export function Header() {
   const accountLinks = user
     ? [
         { href: "/profile", label: `Профиль (${user.name})` },
+        { href: "/profile/reviews", label: "Мои отзывы" },
         ...(canModerate(user.role) ? [{ href: "/admin", label: "Панель управления" }] : []),
       ]
     : [
@@ -80,6 +82,9 @@ export function Header() {
                   Панель
                 </Link>
               )}
+              <Link href="/profile/reviews" className="rounded-md px-3 py-2 text-sm text-white/80 hover:bg-white/10 hover:text-white">
+                Мои отзывы
+              </Link>
               <Link href="/profile" className="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-white/90 hover:bg-white/10">
                 <span aria-hidden="true" className="grid h-7 w-7 place-items-center rounded-full bg-accent text-xs font-bold text-ink">
                   {user.name[0]}

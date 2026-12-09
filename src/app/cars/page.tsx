@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 
 export const metadata: Metadata = {
   title: "Каталог автомобилей",
-  description: "Поиск по марке, модели и поколению, фильтры по году, кузову, двигателю, коробке и приводу.",
+  description: "Поиск и фильтры по году, кузову, объёму и топливу двигателя, коробке, приводу и разгону до 100 км/ч.",
 };
 
 export default async function CarsPage() {

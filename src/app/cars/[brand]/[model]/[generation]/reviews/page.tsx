@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { GenerationNav } from "@/components/cars/GenerationNav";
 import { ReviewCard } from "@/components/reviews/ReviewCard";
 import { ButtonLink, Container, DataError, EmptyState, PageHeader, RatingBars, Stars, pluralReviews } from "@/components/ui/ui";
 import { carTitle, genHref } from "@/lib/data";
@@ -47,7 +48,9 @@ export default async function ReviewsPage({ params }: Props) {
       >
         <ButtonLink href={`/reviews/new?car=${brand}/${model}/${generation}`}>Написать отзыв</ButtonLink>
       </PageHeader>
-      <Container className="grid gap-8 py-8 lg:grid-cols-[1fr_20rem]">
+      <Container className="py-8">
+        <GenerationNav base={base} active="reviews" />
+        <div className="grid gap-8 lg:grid-cols-[1fr_20rem]">
         <section aria-label="Список отзывов" className="space-y-4">
           {list.length ? (
             list.map((r) => <ReviewCard key={r.id} review={r} />)
@@ -79,6 +82,7 @@ export default async function ReviewsPage({ params }: Props) {
             </p>
           )}
         </aside>
+        </div>
       </Container>
     </>
   );

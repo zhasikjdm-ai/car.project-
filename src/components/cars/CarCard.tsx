@@ -2,14 +2,14 @@ import Link from "next/link";
 import { CarImage } from "@/components/ui/CarImage";
 import { CarPhotoCredit } from "@/components/ui/CarPhotoCredit";
 import { RatingBadge } from "@/components/ui/ui";
-import { bestVariant, genHref, yearsLabel, type CarEntry } from "@/lib/data";
+import { bestVariant, genHref, yearsLabel, type CarEntry, type Variant } from "@/lib/data";
 import { reliabilityScore } from "@/lib/reliability";
 
-export function CarCard({ car }: { car: CarEntry }) {
+export function CarCard({ car, matchingVariant }: { car: CarEntry; matchingVariant?: Variant }) {
   const { brand, model, gen } = car;
   const rating = car.rating ?? null;
   const score = reliabilityScore(rating);
-  const top = bestVariant(gen);
+  const top = matchingVariant ?? bestVariant(gen);
   return (
     <article className="group overflow-hidden rounded-xl border border-line bg-white transition hover:shadow-lg">
       <Link href={genHref(brand.slug, model.slug, gen.slug)} className="block">
@@ -28,7 +28,7 @@ export function CarCard({ car }: { car: CarEntry }) {
             {yearsLabel(gen)} · {gen.body}
           </p>
           <p className="mt-2 text-sm text-ink-3">
-            {top ? `до ${top.power} л.с. · ${top.transmission} · ${top.drive.toLowerCase()} привод` : "Характеристики пока не заполнены"}
+            {top ? `${matchingVariant ? "Совпавшая версия · " : ""}${top.volume.toFixed(1)} л · ${top.power} л.с. · ${top.fuel.toLowerCase()} · ${top.transmission} · ${top.drive.toLowerCase()} привод · 0–100 за ${top.acceleration.toFixed(1)} с` : "Характеристики пока не заполнены"}
           </p>
           <div className="mt-3 border-t border-line pt-3">
             <div className="flex flex-wrap items-center gap-2">
