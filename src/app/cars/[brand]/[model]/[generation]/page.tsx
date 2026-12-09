@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CarImage } from "@/components/ui/CarImage";
 import { CarPhotoCredit } from "@/components/ui/CarPhotoCredit";
+import { FavoriteButton } from "@/components/cars/FavoriteButton";
 import { GenerationNav } from "@/components/cars/GenerationNav";
 import {
   Badge,
@@ -130,6 +131,7 @@ export default async function GenerationPage({ params }: Props) {
                 <ButtonLink href="/compare" variant="secondary">
                   Сравнить
                 </ButtonLink>
+                <FavoriteButton carId={`${b.slug}/${m.slug}/${g.slug}`} />
               </div>
             </div>
             <div className="overflow-hidden rounded-xl border border-white/10">

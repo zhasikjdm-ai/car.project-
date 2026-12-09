@@ -28,6 +28,8 @@ export function Header() {
     ? [
         { href: "/profile", label: `Профиль (${user.name})` },
         { href: "/profile/reviews", label: "Мои отзывы" },
+        { href: "/profile/favorites", label: "Избранное" },
+        { href: "/profile/comparisons", label: "Сохранённые сравнения" },
         ...(canModerate(user.role) ? [{ href: "/admin", label: "Панель управления" }] : []),
       ]
     : [
@@ -84,6 +86,9 @@ export function Header() {
               )}
               <Link href="/profile/reviews" className="rounded-md px-3 py-2 text-sm text-white/80 hover:bg-white/10 hover:text-white">
                 Мои отзывы
+              </Link>
+              <Link href="/profile/favorites" className="rounded-md px-3 py-2 text-sm text-white/80 hover:bg-white/10 hover:text-white">
+                Избранное
               </Link>
               <Link href="/profile" className="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-white/90 hover:bg-white/10">
                 <span aria-hidden="true" className="grid h-7 w-7 place-items-center rounded-full bg-accent text-xs font-bold text-ink">

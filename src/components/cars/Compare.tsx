@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CarImage } from "@/components/ui/CarImage";
 import { CarPhotoCredit } from "@/components/ui/CarPhotoCredit";
 import { EmptyState, pluralReviews } from "@/components/ui/ui";
+import { useAuth } from "@/lib/auth";
 import {
   bestVariant,
   carTitle,
@@ -19,8 +20,52 @@ import { MIN_RELIABILITY_REVIEWS, reliabilityScore } from "@/lib/reliability";
 const SLOTS = 3;
 const keyOf = (c: CarEntry) => `${c.brand.slug}/${c.model.slug}/${c.gen.slug}`;
 
-export function Compare({ cars }: { cars: CarEntry[] }) {
+type SavedComparison = { id: string; name: string; carIds: string[]; createdAt: string };
+
+export function Compare({ cars, initialSavedId }: { cars: CarEntry[]; initialSavedId?: string }) {
+  const { user, ready } = useAuth();
   const [picked, setPicked] = useState<string[]>(["", "", ""].slice(0, SLOTS));
+  const [savedComparisons, setSavedComparisons] = useState<SavedComparison[]>([]);
+  const [savedLoading, setSavedLoading] = useState(true);
+  const [savedError, setSavedError] = useState("");
+  const [saveName, setSaveName] = useState("");
+  const [saveNotice, setSaveNotice] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [initialApplied, setInitialApplied] = useState(false);
+
+  useEffect(() => {
+    if (!ready) return;
+    if (!user) {
+      setSavedComparisons([]);
+      setSavedLoading(false);
+      return;
+    }
+    let active = true;
+    setSavedComparisons([]);
+    setSavedLoading(true);
+    setSavedError("");
+    fetch("/api/comparisons").then(async (response) => {
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error ?? "Не удалось загрузить сохранённые сравнения.");
+      if (active) setSavedComparisons(Array.isArray(data.comparisons) ? data.comparisons as SavedComparison[] : []);
+    }).catch((reason: unknown) => {
+      if (active) setSavedError(reason instanceof Error ? reason.message : "Не удалось загрузить сохранённые сравнения.");
+    }).finally(() => {
+      if (active) setSavedLoading(false);
+    });
+    return () => { active = false; };
+  }, [ready, user?.id]);
+
+  useEffect(() => {
+    if (!initialSavedId || initialApplied || savedLoading) return;
+    if (!user) return;
+    const comparison = savedComparisons.find((item) => item.id === initialSavedId);
+    if (comparison) {
+      const availableIds = comparison.carIds.filter((id) => cars.some((car) => keyOf(car) === id)).slice(0, SLOTS);
+      setPicked([...availableIds, ...Array(SLOTS - availableIds.length).fill("")]);
+    }
+    setInitialApplied(true);
+  }, [initialSavedId, initialApplied, savedLoading, savedComparisons, cars, user]);
 
   const chosen = picked
     .map((k) => cars.find((c) => keyOf(c) === k))
@@ -28,6 +73,35 @@ export function Compare({ cars }: { cars: CarEntry[] }) {
 
   function setSlot(i: number, value: string) {
     setPicked((p) => p.map((x, idx) => (idx === i ? value : x)));
+  }
+
+  function openSaved(comparison: SavedComparison) {
+    const availableIds = comparison.carIds.filter((id) => cars.some((car) => keyOf(car) === id)).slice(0, SLOTS);
+    setPicked([...availableIds, ...Array(SLOTS - availableIds.length).fill("")]);
+    setSaveNotice(`Открыто сравнение «${comparison.name}».`);
+  }
+
+  async function saveCurrent() {
+    setSavedError("");
+    setSaveNotice("");
+    if (!user || chosen.length < 2) return;
+    setSaving(true);
+    try {
+      const response = await fetch("/api/comparisons", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: saveName.trim(), carIds: chosen.map(keyOf) }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "Не удалось сохранить сравнение.");
+      setSavedComparisons((current) => [data.comparison as SavedComparison, ...current]);
+      setSaveName("");
+      setSaveNotice("Сравнение сохранено в профиле.");
+    } catch (reason) {
+      setSavedError(reason instanceof Error ? reason.message : "Сервер недоступен.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   const rows: { label: string; get: (c: CarEntry) => string }[] = [
@@ -87,6 +161,48 @@ export function Compare({ cars }: { cars: CarEntry[] }) {
           </div>
         ))}
       </form>
+
+      <section className="mt-6 rounded-xl border border-line bg-mist p-4" aria-labelledby="saved-comparisons-title">
+        {user ? (
+          <>
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 id="saved-comparisons-title" className="font-semibold">Сохранённые сравнения</h2>
+                <p className="mt-1 text-sm text-muted">Они хранятся в профиле и доступны после входа с другого устройства.</p>
+              </div>
+              <Link href="/profile/comparisons" className="text-sm font-semibold text-accent-dark hover:underline">Все сравнения →</Link>
+            </div>
+            {chosen.length >= 2 && (
+              <form onSubmit={(event) => { event.preventDefault(); void saveCurrent(); }} className="mt-4 flex flex-wrap gap-2">
+                <label htmlFor="comparison-name" className="sr-only">Название сравнения</label>
+                <input id="comparison-name" required minLength={2} maxLength={80} value={saveName} onChange={(event) => setSaveName(event.target.value)} placeholder="Например, Машина для города" className="min-w-56 flex-1 rounded-lg border border-line bg-white px-3 py-2 text-sm" />
+                <button type="submit" disabled={saving} className="rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? "Сохраняем…" : "Сохранить сравнение"}</button>
+              </form>
+            )}
+            {saveNotice && <p role="status" className="mt-3 text-sm text-green-800">{saveNotice}</p>}
+            {savedError && <p role="alert" className="mt-3 text-sm text-red-800">{savedError}</p>}
+            <div className="mt-4">
+              {savedLoading ? (
+                <p role="status" className="text-sm text-muted">Загружаем сохранённые сравнения…</p>
+              ) : savedComparisons.length ? (
+                <ul className="flex flex-wrap gap-2">
+                  {savedComparisons.map((comparison) => (
+                    <li key={comparison.id}>
+                      <button type="button" onClick={() => openSaved(comparison)} className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-medium hover:border-accent">
+                        {comparison.name} · {comparison.carIds.length} авто
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-muted">Пока нет сохранённых сравнений.</p>
+              )}
+            </div>
+          </>
+        ) : (
+          <p className="text-sm text-muted"><Link href="/login?next=%2Fcompare" className="font-semibold text-accent-dark hover:underline">Войдите</Link>, чтобы сохранять сравнения в профиле.</p>
+        )}
+      </section>
 
       <div className="mt-8" aria-live="polite">
         {chosen.length < 2 ? (

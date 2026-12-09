@@ -11,7 +11,11 @@ export const metadata: Metadata = {
   description: "Сравните характеристики и оценки владельцев нескольких автомобилей в одной таблице.",
 };
 
-export default async function ComparePage() {
+type Props = { searchParams: Promise<{ set?: string | string[] }> };
+
+export default async function ComparePage({ searchParams }: Props) {
+  const { set } = await searchParams;
+  const initialSavedId = Array.isArray(set) ? set[0] : set;
   let cars;
   try {
     cars = await carsWithRatingsFromDatabase();
@@ -26,7 +30,7 @@ export default async function ComparePage() {
         crumbs={[{ label: "Главная", href: "/" }, { label: "Сравнение" }]}
       />
       <Container className="py-8">
-        <Compare cars={cars} />
+        <Compare cars={cars} initialSavedId={initialSavedId} />
       </Container>
     </>
   );

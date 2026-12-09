@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FavoriteButton } from "@/components/cars/FavoriteButton";
 import { CarImage } from "@/components/ui/CarImage";
 import { CarPhotoCredit } from "@/components/ui/CarPhotoCredit";
 import { RatingBadge } from "@/components/ui/ui";
@@ -11,7 +12,10 @@ export function CarCard({ car, matchingVariant }: { car: CarEntry; matchingVaria
   const score = reliabilityScore(rating);
   const top = matchingVariant ?? bestVariant(gen);
   return (
-    <article className="group overflow-hidden rounded-xl border border-line bg-white transition hover:shadow-lg">
+    <article className="group relative overflow-hidden rounded-xl border border-line bg-white transition hover:shadow-lg">
+      <div className="absolute right-3 top-3 z-10">
+        <FavoriteButton carId={`${brand.slug}/${model.slug}/${gen.slug}`} />
+      </div>
       <Link href={genHref(brand.slug, model.slug, gen.slug)} className="block">
         <div className="aspect-[16/9] overflow-hidden">
           <CarImage body={gen.body} hue={brand.hue} imageKey={`${brand.slug}/${model.slug}/${gen.slug}`} imageUrl={car.imageUrl} className="transition duration-300 group-hover:scale-105" />
